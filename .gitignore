@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+frontend/.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Large datasets & raw downloads
+backend/data/raw/
+backend/data/processed/
+*.csv
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.cursor/

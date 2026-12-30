@@ -1,0 +1,5 @@
+# Place trained Track A artifacts here:
+#   sentiment_pipeline.pkl
+#   explain_pipeline.pkl
+#   metrics.json
+
