@@ -21,7 +21,8 @@ export function ProbabilityRing({
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, confidence));
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
-  const accentColor = sentiment === "positive" ? "#34D399" : "#FB7185";
+  const accentColor =
+    sentiment === "positive" ? "var(--cm-positive)" : "var(--cm-negative)";
 
   return (
     <div
@@ -40,7 +41,7 @@ export function ProbabilityRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.1)"
+          stroke="var(--cm-border)"
           strokeWidth={strokeWidth}
         />
         <motion.circle
@@ -64,11 +65,11 @@ export function ProbabilityRing({
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="font-editorial tabular-nums text-[24px] font-medium leading-none tracking-[-0.02em] text-[#F5F5F5]"
+          className="font-editorial tabular-nums text-[24px] font-medium leading-none tracking-[-0.02em] text-[var(--cm-ink)]"
         >
           {clamped.toFixed(1)}%
         </motion.span>
-        <span className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[#8E8E93]">
+        <span className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--cm-ink-secondary)]">
           score
         </span>
       </div>

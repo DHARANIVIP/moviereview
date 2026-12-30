@@ -14,7 +14,7 @@ const themeInitScript = `
 (function() {
   try {
     var stored = localStorage.getItem('cinemood-theme');
-    var theme = (stored === 'dark' || stored === 'light') ? stored : 'dark';
+    var theme = (stored === 'dark' || stored === 'light') ? stored : 'light';
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
       document.documentElement.setAttribute('data-theme', 'dark');
