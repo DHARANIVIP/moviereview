@@ -398,7 +398,10 @@ def render_voice_input() -> None:
             </button>
             <span id="status" style="font-size: 13px; color: #52525B;">Click Voice Input and speak (Chrome / Edge)</span>
           </div>
-          <div id="livePreview" style="display: none; font-size: 12.5px; color: #3F3F46; background: #FFFFFF; border: 1px dashed #D4CFC5; border-radius: 4px; padding: 6px 10px;"></div>
+          <div id="livePreview" style="display: none; font-size: 12.5px; color: #3F3F46; background: #FFFFFF; border: 1px dashed #D4CFC5; border-radius: 4px; padding: 6px 10px; align-items: center; justify-content: space-between; gap: 8px;">
+            <span id="previewText" style="flex:1;"></span>
+            <button id="copyBtn" type="button" style="padding: 3px 9px; border-radius: 3px; border: 1px solid #DDD8CE; background: #F5F3EE; color: #18181B; font-size: 12px; cursor: pointer;">Copy</button>
+          </div>
         </div>
         <script>
           const ParentWin = (() => {
@@ -417,10 +420,13 @@ def render_voice_input() -> None:
           const micBtn = document.getElementById("micBtn");
           const statusEl = document.getElementById("status");
           const livePreview = document.getElementById("livePreview");
+          const previewText = document.getElementById("previewText");
+          const copyBtn = document.getElementById("copyBtn");
           let rec = null;
           let listening = false;
           let baseText = "";
           let finalTranscript = "";
+          let gotResult = false;
 
           function getReviewTextarea() {
             try {
@@ -463,6 +469,12 @@ def render_voice_input() -> None:
             statusEl.style.color = isError ? "#B03030" : "#52525B";
           }
 
+          copyBtn.onclick = async () => {
+            if (!finalTranscript) return;
+            await navigator.clipboard.writeText(finalTranscript);
+            statusEl.textContent = "Copied! Paste into Movie Review (Ctrl+V).";
+          };
+
           if (!SpeechRec) {
             micBtn.disabled = true;
             micBtn.style.opacity = "0.55";
@@ -475,7 +487,14 @@ def render_voice_input() -> None:
             rec.interimResults = true;
             rec.lang = "en-US";
 
+            rec.onspeechstart = () => {
+              if (!gotResult) {
+                statusEl.textContent = "Speech detected — waiting for transcript (or press Win + H in box)...";
+              }
+            };
+
             rec.onresult = (e) => {
+              gotResult = true;
               let interim = "";
               for (let i = e.resultIndex; i < e.results.length; i++) {
                 const piece = e.results[i][0].transcript;
@@ -488,20 +507,22 @@ def render_voice_input() -> None:
               const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
               const combined = baseText && spoken ? baseText + " " + spoken : baseText || spoken;
               const wrote = writeToTextarea(combined, false);
-              livePreview.style.display = "block";
-              livePreview.textContent = spoken ? "Heard: " + spoken : "Listening...";
+              livePreview.style.display = "flex";
+              previewText.textContent = spoken ? "Heard: " + spoken : "Listening...";
               statusEl.textContent = wrote
                 ? "Listening — typing into Movie Review..."
-                : "Listening — transcript shown below";
+                : "Listening — click Copy if not shown in box";
             };
 
             rec.onerror = (e) => {
               if (e.error === "not-allowed" || e.error === "service-not-allowed") {
                 setIdleUI("Microphone permission denied. Allow mic in browser address bar.", true);
               } else if (e.error === "no-speech") {
-                setIdleUI("No speech detected. Click Voice Input to try again.", false);
+                setIdleUI("No speech detected. Check your Windows mic or press Win + H in the box.", false);
+              } else if (e.error === "network") {
+                setIdleUI("Browser speech service blocked/offline. Click inside Movie Review and press Win + H.", true);
               } else {
-                setIdleUI("Mic error: " + e.error, true);
+                setIdleUI("Mic error: " + e.error + " (you can also press Win + H in the box)", true);
               }
             };
 
@@ -511,7 +532,12 @@ def render_voice_input() -> None:
                   ? baseText + " " + finalTranscript
                   : baseText || finalTranscript;
                 if (combined) writeToTextarea(combined.trim(), true);
-                setIdleUI("Voice input added. Click Analyze Review →", false);
+                setIdleUI(
+                  gotResult
+                    ? "Voice input added. Click Analyze Review →"
+                    : "No transcript returned by browser. Click inside Movie Review and press Win + H.",
+                  !gotResult
+                );
               }
             };
           }
@@ -522,6 +548,7 @@ def render_voice_input() -> None:
               const ta = getReviewTextarea();
               baseText = ta ? ta.value.trim() : "";
               finalTranscript = "";
+              gotResult = false;
               listening = true;
               livePreview.style.display = "none";
               micBtn.textContent = "🔴 Stop Voice";
@@ -542,12 +569,17 @@ def render_voice_input() -> None:
               listening = false;
               rec.stop();
               if (combined) writeToTextarea(combined.trim(), true);
-              setIdleUI("Voice input added. Click Analyze Review →", false);
+              setIdleUI(
+                gotResult
+                  ? "Voice input added. Click Analyze Review →"
+                  : "No transcript returned. Click inside Movie Review and press Win + H.",
+                !gotResult
+              );
             }
           };
         </script>
         """,
-        height=78,
+        height=92,
     )
 
 
