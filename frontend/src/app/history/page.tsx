@@ -37,7 +37,7 @@ type SortOption = "newest" | "oldest" | "confidence" | "movie";
 
 function HistoryContent() {
   const searchParams = useSearchParams();
-  const { reviews, deleteReview, resetDemoData } = useReviews();
+  const { reviews, deleteReview } = useReviews();
 
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [search, setSearch] = useState("");
@@ -113,12 +113,6 @@ function HistoryContent() {
               <Download className="h-4 w-4" />
               <span>Export CSV</span>
             </ActionButton>
-            {reviews.length === 0 && (
-              <ActionButton variant="amber" size="sm" onClick={resetDemoData}>
-                <RotateCcw className="h-4 w-4" />
-                <span>Restore Sample Data</span>
-              </ActionButton>
-            )}
           </>
         }
       />

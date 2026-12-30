@@ -1,10 +1,8 @@
-const RAW_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() ?? "";
-const FORCE_MOCK_API = process.env.NEXT_PUBLIC_USE_MOCK_API !== "false";
+const RAW_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api";
 const API_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS ?? 10000);
 
 export const apiConfig = {
   baseUrl: RAW_API_BASE_URL.replace(/\/+$/, ""),
-  useMock: FORCE_MOCK_API || RAW_API_BASE_URL.length === 0,
   timeoutMs: Number.isFinite(API_TIMEOUT_MS) && API_TIMEOUT_MS > 0 ? API_TIMEOUT_MS : 10000,
 };
 
@@ -21,12 +19,6 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  if (!apiConfig.baseUrl) {
-    throw new ApiError(
-      "Backend API URL is not configured. Running in client-side demonstration mode."
-    );
-  }
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), apiConfig.timeoutMs);
 

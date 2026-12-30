@@ -1,13 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { MOCK_MODEL_METRICS } from "@/data/mockMetrics";
 import { useReviews } from "@/context/ReviewContext";
+import { fetchModelMetrics } from "@/services/sentimentService";
 import { formatPercent } from "@/lib/utils";
 
 export function StatsStrip() {
   const { stats } = useReviews();
+  const [modelAccuracy, setModelAccuracy] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchModelMetrics()
+      .then((m) => {
+        if (active && typeof m.accuracy === "number") setModelAccuracy(m.accuracy);
+      })
+      .catch(() => {
+        if (active) setModelAccuracy(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const items = [
     {
@@ -36,8 +51,8 @@ export function StatsStrip() {
     },
     {
       label: "Model Accuracy",
-      value: formatPercent(MOCK_MODEL_METRICS.accuracy),
-      detail: "Holdout test set",
+      value: modelAccuracy !== null ? formatPercent(modelAccuracy) : "—",
+      detail: modelAccuracy !== null ? "Holdout test set" : "Awaiting model training",
       accentClass: "text-[var(--cm-amber-ink)]",
       topBar: "bg-[#EAB54A]",
       hoverBorder: "hover:border-[#EAB54A]/60",

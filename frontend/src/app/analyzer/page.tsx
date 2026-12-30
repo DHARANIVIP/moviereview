@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AlertCircle, ArrowRight, Mic } from "lucide-react";
 import { ResultPanel } from "@/components/analyzer/ResultPanel";
 import { useReviews } from "@/context/ReviewContext";
-import { EXAMPLE_REVIEWS } from "@/data/mockReviews";
+import { EXAMPLE_REVIEWS } from "@/data/presets";
 import { useSentiment } from "@/hooks/useSentiment";
 import { cn } from "@/lib/utils";
 

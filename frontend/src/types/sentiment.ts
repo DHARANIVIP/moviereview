@@ -1,6 +1,6 @@
 export type SentimentLabel = "positive" | "negative";
 
-export type PredictionSource = "mock" | "api";
+export type PredictionSource = "api";
 
 export interface InfluentialWord {
   word: string;
@@ -99,7 +99,7 @@ export interface ModelEvaluationMetrics {
   vectorizer: string;
   datasetName: string;
   lastUpdated: string;
-  isMockData: true;
+  isMockData: boolean;
   disclaimer: string;
   accuracy: number;
   precision: number;

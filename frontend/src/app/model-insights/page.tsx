@@ -1,15 +1,42 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ConfusionMatrix } from "@/components/model-insights/ConfusionMatrix";
 import { RocCurveChart } from "@/components/model-insights/RocCurveChart";
-import { MOCK_MODEL_METRICS } from "@/data/mockMetrics";
+import { fetchModelMetrics } from "@/services/sentimentService";
+import type { ModelEvaluationMetrics } from "@/types/sentiment";
 import { formatPercent } from "@/lib/utils";
 
 export default function ModelInsightsPage() {
-  const m = MOCK_MODEL_METRICS;
+  const [metrics, setMetrics] = useState<ModelEvaluationMetrics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [cursor, setCursor] = useState({ x: 50, y: 38 });
+
+  useEffect(() => {
+    let active = true;
+    fetchModelMetrics()
+      .then((data) => {
+        if (!active) return;
+        setMetrics(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Model metrics unavailable. Run backend/train_model.py first."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -19,19 +46,25 @@ export default function ModelInsightsPage() {
     });
   };
 
-  const kpis = [
-    { label: "Accuracy", value: formatPercent(m.accuracy) },
-    { label: "Precision", value: formatPercent(m.precision) },
-    { label: "Recall", value: formatPercent(m.recall) },
-    { label: "F1 Score", value: formatPercent(m.f1Score) },
-  ];
+  const kpis = metrics
+    ? [
+        { label: "Accuracy", value: formatPercent(metrics.accuracy) },
+        { label: "Precision", value: formatPercent(metrics.precision) },
+        { label: "Recall", value: formatPercent(metrics.recall) },
+        { label: "F1 Score", value: formatPercent(metrics.f1Score) },
+      ]
+    : [
+        { label: "Accuracy", value: "—" },
+        { label: "Precision", value: "—" },
+        { label: "Recall", value: "—" },
+        { label: "F1 Score", value: "—" },
+      ];
 
   return (
     <div
       onMouseMove={handleMouseMove}
       className="relative min-h-[calc(100vh-75px)] w-full overflow-x-hidden bg-[#101113] text-[#F5F5F5]"
     >
-      {/* Subtle interactive cursor spotlight */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 transition-[background] duration-500 ease-out"
@@ -39,8 +72,6 @@ export default function ModelInsightsPage() {
           background: `radial-gradient(960px circle at ${cursor.x}% ${cursor.y}%, rgba(234, 181, 74, 0.04), transparent 78%)`,
         }}
       />
-
-      {/* Ultra-fine 35mm film grain */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 opacity-[0.03]"
@@ -49,8 +80,6 @@ export default function ModelInsightsPage() {
           backgroundRepeat: "repeat",
         }}
       />
-
-      {/* Subtle cinema vignette */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0"
@@ -61,7 +90,6 @@ export default function ModelInsightsPage() {
       />
 
       <div className="relative z-10 flex min-h-[calc(100vh-75px)] w-full flex-col gap-10 px-8 py-10 sm:py-12 lg:px-16 lg:py-14 xl:px-20">
-        {/* Clean editorial heading — no technical subtitle */}
         <motion.header
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -71,9 +99,13 @@ export default function ModelInsightsPage() {
           <h1 className="font-editorial text-[36px] font-medium leading-tight tracking-[-0.02em] text-[#F5F5F5] sm:text-[44px]">
             Model Performance
           </h1>
+          {error && (
+            <p className="mt-2 text-sm text-[#F5C518]">
+              {loading ? "Loading live metrics..." : error}
+            </p>
+          )}
         </motion.header>
 
-        {/* 4-Column translucent glassmorphic KPI strip */}
         <section aria-label="Evaluation metrics">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
             {kpis.map((item, idx) => (
@@ -95,20 +127,21 @@ export default function ModelInsightsPage() {
           </div>
         </section>
 
-        {/* 2-Column visual showcase: Confusion Matrix & ROC Curve */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.2 }}
-          className="grid flex-1 grid-cols-1 gap-12 border-t border-white/10 pt-10 lg:grid-cols-12 lg:gap-0"
-        >
-          <div className="lg:col-span-6 lg:border-r lg:border-white/10 lg:pr-12 xl:pr-16">
-            <ConfusionMatrix data={m.confusionMatrix} />
-          </div>
-          <div className="lg:col-span-6 lg:pl-12 xl:pl-16">
-            <RocCurveChart data={m.rocCurve} auc={m.rocAuc} />
-          </div>
-        </motion.section>
+        {metrics && (
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.2 }}
+            className="grid flex-1 grid-cols-1 gap-12 border-t border-white/10 pt-10 lg:grid-cols-12 lg:gap-0"
+          >
+            <div className="lg:col-span-6 lg:border-r lg:border-white/10 lg:pr-12 xl:pr-16">
+              <ConfusionMatrix data={metrics.confusionMatrix} />
+            </div>
+            <div className="lg:col-span-6 lg:pl-12 xl:pl-16">
+              <RocCurveChart data={metrics.rocCurve} auc={metrics.rocAuc} />
+            </div>
+          </motion.section>
+        )}
       </div>
     </div>
   );

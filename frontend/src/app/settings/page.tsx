@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Download, Moon, RotateCcw, Sun, Trash2 } from "lucide-react";
+import { Check, Download, Moon, Sun, Trash2 } from "lucide-react";
 import {
   ActionButton,
   SectionHeading,
@@ -19,7 +19,6 @@ export default function SettingsPage() {
     preferences,
     updatePreferences,
     clearAllReviews,
-    resetDemoData,
   } = useReviews();
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -169,7 +168,7 @@ export default function SettingsPage() {
               Mode
             </span>
             <span className="mt-1 block font-mono text-[var(--cm-amber-ink)]">
-              {apiConfig.useMock ? "LOCAL" : "LIVE"}
+              LIVE
             </span>
           </div>
           <div className="bg-[var(--cm-surface-elevated)] p-4">
@@ -202,16 +201,6 @@ export default function SettingsPage() {
           >
             <Download className="h-4 w-4" />
             <span>Export CSV</span>
-          </ActionButton>
-          <ActionButton
-            variant="outline"
-            onClick={() => {
-              resetDemoData();
-              flash("Sample reviews restored.");
-            }}
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>Restore Sample Data</span>
           </ActionButton>
           <ActionButton
             variant="danger"
