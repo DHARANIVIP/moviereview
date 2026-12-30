@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-charcoal: #151719;
+  --color-ivory: #f5f3ee;
+  --color-amber: #eab54a;
+  --color-positive: #32886f;
+  --color-negative: #cb5050;
+  --color-muted: #858585;
+  --color-rule: #dad7d0;
+
+  --color-surface: var(--cm-surface);
+  --color-surface-elevated: var(--cm-surface-elevated);
+  --color-surface-sunken: var(--cm-surface-sunken);
+  --color-ink: var(--cm-ink);
+  --color-ink-secondary: var(--cm-ink-secondary);
+  --color-border-hairline: var(--cm-border);
+  --color-border-strong: var(--cm-border-strong);
+
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+}
+
+:root {
+  --cm-surface: #f5f3ee;
+  --cm-surface-elevated: #faf8f4;
+  --cm-surface-sunken: #ece9e1;
+  --cm-ink: #151719;
+  --cm-ink-secondary: #686661;
+  --cm-muted: #858585;
+  --cm-border: #dad7d0;
+  --cm-border-strong: #bdb9b0;
+  --cm-amber: #eab54a;
+  --cm-amber-ink: #8f6510;
+  --cm-positive: #32886f;
+  --cm-negative: #cb5050;
+  --cm-positive-tint: rgba(50, 136, 111, 0.1);
+  --cm-negative-tint: rgba(203, 80, 80, 0.1);
+  --cm-amber-tint: rgba(234, 181, 74, 0.16);
+  color-scheme: light;
+}
+
+.dark,
+[data-theme="dark"] {
+  --cm-surface: #151719;
+  --cm-surface-elevated: #1c1f22;
+  --cm-surface-sunken: #0f1113;
+  --cm-ink: #f5f3ee;
+  --cm-ink-secondary: #a2a09a;
+  --cm-muted: #858585;
+  --cm-border: #2c3035;
+  --cm-border-strong: #43484f;
+  --cm-amber: #eab54a;
+  --cm-amber-ink: #eab54a;
+  --cm-positive: #3ca385;
+  --cm-negative: #d96262;
+  --cm-positive-tint: rgba(50, 136, 111, 0.18);
+  --cm-negative-tint: rgba(203, 80, 80, 0.18);
+  --cm-amber-tint: rgba(234, 181, 74, 0.14);
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--cm-surface);
+  color: var(--cm-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+/* Subtle 35mm editorial grain for hero and cinema surfaces */
+.cinema-grain {
+  background-image: radial-gradient(rgba(245, 243, 238, 0.06) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
+}
+
+/* Sprocket perforations along horizontal film strip borders */
+.film-sprockets-x {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0px,
+    transparent 10px,
+    var(--cm-surface) 10px,
+    var(--cm-surface) 22px,
+    transparent 22px,
+    transparent 34px
+  );
+  background-size: 34px 8px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+/* Sprocket perforations along vertical film timeline spine */
+.film-sprockets-y {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 8px,
+    var(--cm-surface-elevated) 8px,
+    var(--cm-surface-elevated) 16px,
+    transparent 16px,
+    transparent 28px
+  );
+  background-size: 6px 28px;
+  background-repeat: repeat-y;
+  background-position: center;
+}
+
+/* Crisp tabular numerals for metrics and tables */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring honoring editorial palette */
+:focus-visible {
+  outline: 2px solid var(--cm-amber);
+  outline-offset: 2px;
+}
+
+/* Clean scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cm-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--cm-border-strong);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cm-muted);
+}
+
+/* Custom hairline horizontal rule utility */
+.editorial-rule {
+  border-color: var(--cm-border);
+}
+
+/* Recharts tooltip wrapper hygiene */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
