@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { ML_PIPELINE_STAGES } from "@/data/mockMetrics";
+import { ML_PIPELINE_STAGES } from "@/data/presets";
 import { cn } from "@/lib/utils";
 
 export function PipelineDiagram() {

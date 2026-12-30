@@ -1,15 +1,30 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useReviews } from "@/context/ReviewContext";
-import { MOCK_MODEL_METRICS } from "@/data/mockMetrics";
+import { fetchModelMetrics } from "@/services/sentimentService";
 import { formatPercent } from "@/lib/utils";
 
 export default function OverviewPage() {
   const { stats } = useReviews();
+  const [modelAccuracy, setModelAccuracy] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchModelMetrics()
+      .then((m) => {
+        if (active && typeof m.accuracy === "number") setModelAccuracy(m.accuracy);
+      })
+      .catch(() => {
+        if (active) setModelAccuracy(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const kpis = [
     {
@@ -38,8 +53,8 @@ export default function OverviewPage() {
     },
     {
       label: "Model Accuracy",
-      value: formatPercent(MOCK_MODEL_METRICS.accuracy),
-      detail: "Holdout test set",
+      value: modelAccuracy !== null ? formatPercent(modelAccuracy) : "—",
+      detail: modelAccuracy !== null ? "Holdout test set" : "Awaiting model training",
       valueClass: "text-[#F5C518]",
       topBar: "bg-[#F5C518]",
       hoverBorder: "hover:border-[#F5C518]/60",

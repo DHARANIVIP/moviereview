@@ -104,7 +104,7 @@ export function DemoBadge({
 }) {
   return (
     <span
-      title="Displayed values use mock demonstration data until the live backend is connected."
+      title="Live sentiment analysis status."
       className={cn(
         "inline-flex items-center gap-1.5 rounded-[2px] border border-[#EAB54A]/60 bg-[var(--cm-amber-tint)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--cm-amber-ink)]",
         className

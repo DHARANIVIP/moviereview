@@ -1,7 +1,6 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useMemo } from "react";
-import { HISTORICAL_TREND_BASE, INITIAL_MOCK_REVIEWS } from "@/data/mockReviews";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { formatRelativeDateKey, formatShortDate, generateId, shortMovieTitle } from "@/lib/utils";
 import type {
@@ -39,7 +38,6 @@ interface ReviewContextValue {
   ) => number;
   deleteReview: (id: string) => void;
   clearAllReviews: () => void;
-  resetDemoData: () => void;
   stats: {
     total: number;
     positive: number;
@@ -59,7 +57,7 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
     value: reviews,
     setValue: setReviews,
     hydrated,
-  } = useLocalStorage<ReviewRecord[]>(REVIEWS_KEY, INITIAL_MOCK_REVIEWS);
+  } = useLocalStorage<ReviewRecord[]>(REVIEWS_KEY, []);
 
   const { value: preferences, setValue: setPreferences } =
     useLocalStorage<AppPreferences>(PREFS_KEY, DEFAULT_PREFERENCES);
@@ -133,10 +131,6 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
     setReviews([]);
   }, [setReviews]);
 
-  const resetDemoData = useCallback(() => {
-    setReviews(INITIAL_MOCK_REVIEWS);
-  }, [setReviews]);
-
   const stats = useMemo(() => {
     const total = reviews.length;
     const positive = reviews.filter((r) => r.sentiment === "positive").length;
@@ -152,14 +146,6 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
 
   const trends = useMemo<TrendPoint[]>(() => {
     const buckets = new Map<string, { positive: number; negative: number; label: string }>();
-
-    for (const seed of HISTORICAL_TREND_BASE) {
-      buckets.set(seed.date, {
-        positive: seed.positive,
-        negative: seed.negative,
-        label: seed.label,
-      });
-    }
 
     for (const review of reviews) {
       const key = formatRelativeDateKey(review.analyzedAt);
@@ -238,7 +224,6 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
       addBulkReviews,
       deleteReview,
       clearAllReviews,
-      resetDemoData,
       stats,
       trends,
       movieComparison,
@@ -252,7 +237,6 @@ export function ReviewProvider({ children }: { children: React.ReactNode }) {
       addBulkReviews,
       deleteReview,
       clearAllReviews,
-      resetDemoData,
       stats,
       trends,
       movieComparison,
