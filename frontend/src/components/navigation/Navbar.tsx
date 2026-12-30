@@ -75,7 +75,7 @@ export function Navbar() {
           : "sticky top-0 border-b border-[var(--cm-border)] bg-[var(--cm-surface)]"
       )}
     >
-      <div className="flex h-[75px] w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="relative flex h-[75px] w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
           href="/"
@@ -87,10 +87,10 @@ export function Navbar() {
           />
         </Link>
 
-        {/* Desktop horizontal nav */}
+        {/* Desktop horizontal nav (centered) */}
         <nav
           aria-label="Primary navigation"
-          className="hidden h-full items-center gap-7 lg:flex xl:gap-9"
+          className="hidden h-full items-center gap-7 lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2 xl:gap-9"
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
