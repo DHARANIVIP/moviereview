@@ -92,9 +92,10 @@ export default function AnalyzerPage() {
     setIsListening(false);
   }, []);
 
-  const toggleVoiceInput = () => {
+  const toggleVoiceInput = async () => {
     if (isListening) {
       stopListening();
+      setVoiceMessage(null);
       return;
     }
 
@@ -106,8 +107,22 @@ export default function AnalyzerPage() {
       return;
     }
 
-    setVoiceMessage(null);
+    setVoiceMessage("Starting microphone…");
     if (error) setError(null);
+
+    // Explicitly wake/verify the microphone device before starting Web Speech API
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch {
+        setIsListening(false);
+        setVoiceMessage(
+          "Microphone access was blocked or no microphone was found."
+        );
+        return;
+      }
+    }
 
     const trimmedExisting = reviewText.trimEnd();
     baseTextRef.current = trimmedExisting;
@@ -117,32 +132,38 @@ export default function AnalyzerPage() {
       const recognition = new Ctor();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = "en-US";
+      recognition.lang = navigator.language || "en-US";
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
-        let interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const piece = event.results[i][0]?.transcript ?? "";
-          if (event.results[i].isFinal) {
-            finalTranscriptRef.current += piece;
-          } else {
-            interim += piece;
-          }
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i++) {
+          const piece = event.results[i][0]?.transcript?.trim() ?? "";
+          if (piece) parts.push(piece);
         }
-        const spoken = `${finalTranscriptRef.current}${interim}`.trim();
+        const spoken = parts.join(" ").trim();
+        finalTranscriptRef.current = spoken;
         const combined = baseTextRef.current
-          ? `${baseTextRef.current} ${spoken}`
+          ? spoken
+            ? `${baseTextRef.current} ${spoken}`
+            : baseTextRef.current
           : spoken;
         setReviewText(combined.slice(0, MAX_CHARS));
+        setVoiceMessage(spoken ? "Listening — transcribing live…" : "Listening — speak now…");
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setVoiceMessage("Microphone access was denied.");
+          setVoiceMessage("Microphone permission was denied in browser settings.");
+        } else if (event.error === "audio-capture") {
+          setVoiceMessage("No working microphone detected on this device.");
+        } else if (event.error === "network") {
+          setVoiceMessage(
+            "Chrome speech-to-text requires internet access to Google Speech servers, which is blocked on this network."
+          );
         } else if (event.error === "no-speech") {
-          setVoiceMessage("No speech detected. Try speaking closer to your mic.");
+          setVoiceMessage("No speech detected. Check your microphone input and try again.");
         } else if (event.error !== "aborted") {
-          setVoiceMessage("Voice input stopped unexpectedly.");
+          setVoiceMessage(`Voice input stopped (${event.error}).`);
         }
         setIsListening(false);
       };
@@ -154,6 +175,7 @@ export default function AnalyzerPage() {
       recognitionRef.current = recognition;
       recognition.start();
       setIsListening(true);
+      setVoiceMessage("Listening — speak now…");
     } catch {
       setIsListening(false);
       setVoiceMessage("Unable to start voice recognition.");

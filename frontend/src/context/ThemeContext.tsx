@@ -16,7 +16,7 @@ const STORAGE_KEY = "cinemood-theme";
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [theme, setThemeState] = useState<ThemeMode>("dark");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const stored = window.localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
       if (stored === "dark" || stored === "light") {
         setThemeState(stored);
-      } else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+      } else {
         setThemeState("dark");
       }
     } catch {
