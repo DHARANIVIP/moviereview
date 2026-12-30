@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Check, Download, Moon, RotateCcw, Sun, Trash2 } from "lucide-react";
 import {
   ActionButton,
-  DemoBadge,
   SectionHeading,
 } from "@/components/ui/EditorialPrimitives";
 import { useReviews } from "@/context/ReviewContext";
@@ -154,7 +153,6 @@ export default function SettingsPage() {
           <h2 className="font-editorial text-[22px] font-medium text-[var(--cm-ink)]">
             API Status
           </h2>
-          <DemoBadge label={apiConfig.useMock ? "Demo Mode" : "Live API"} />
         </div>
 
         <div className="grid max-w-3xl grid-cols-1 gap-px border border-[var(--cm-border)] bg-[var(--cm-border)] text-[14px] sm:grid-cols-3">
@@ -171,7 +169,7 @@ export default function SettingsPage() {
               Mode
             </span>
             <span className="mt-1 block font-mono text-[var(--cm-amber-ink)]">
-              {apiConfig.useMock ? "DEMO" : "LIVE"}
+              {apiConfig.useMock ? "LOCAL" : "LIVE"}
             </span>
           </div>
           <div className="bg-[var(--cm-surface-elevated)] p-4">
@@ -209,11 +207,11 @@ export default function SettingsPage() {
             variant="outline"
             onClick={() => {
               resetDemoData();
-              flash("Demo reviews restored.");
+              flash("Sample reviews restored.");
             }}
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Restore Demo Data</span>
+            <span>Restore Sample Data</span>
           </ActionButton>
           <ActionButton
             variant="danger"

@@ -15,7 +15,6 @@ import {
 import { ReviewDetailModal } from "@/components/history/ReviewDetailModal";
 import {
   ActionButton,
-  DemoBadge,
   EmptyState,
   SectionHeading,
   SentimentMark,
@@ -31,7 +30,6 @@ import {
   formatTime,
   truncateText,
 } from "@/lib/utils";
-import { apiConfig } from "@/services/api";
 import type { ReviewRecord, SentimentLabel } from "@/types/sentiment";
 
 type ViewMode = "timeline" | "table";
@@ -104,7 +102,6 @@ function HistoryContent() {
       <SectionHeading
         asPage
         title="Review History"
-        badge={apiConfig.useMock ? <DemoBadge label="Demo Mode" /> : undefined}
         action={
           <>
             <ActionButton
@@ -119,7 +116,7 @@ function HistoryContent() {
             {reviews.length === 0 && (
               <ActionButton variant="amber" size="sm" onClick={resetDemoData}>
                 <RotateCcw className="h-4 w-4" />
-                <span>Restore Demo Data</span>
+                <span>Restore Sample Data</span>
               </ActionButton>
             )}
           </>

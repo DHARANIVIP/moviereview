@@ -2,98 +2,132 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Cpu, FileText } from "lucide-react";
-import { HeroSection } from "@/components/dashboard/HeroSection";
-import { StatsStrip } from "@/components/dashboard/StatsStrip";
-
-const STEPS = [
-  {
-    number: "Step 1",
-    title: "Enter a Review",
-    description: "Paste any movie review text.",
-    icon: FileText,
-  },
-  {
-    number: "Step 2",
-    title: "TF-IDF & Logistic Regression",
-    description: "Clean, vectorize, and classify sentiment.",
-    icon: Cpu,
-  },
-  {
-    number: "Step 3",
-    title: "Instant Mood Result",
-    description: "Get Positive/Negative prediction with confidence score.",
-    icon: CheckCircle2,
-  },
-];
+import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import { useReviews } from "@/context/ReviewContext";
+import { MOCK_MODEL_METRICS } from "@/data/mockMetrics";
+import { formatPercent } from "@/lib/utils";
 
 export default function OverviewPage() {
+  const { stats } = useReviews();
+
+  const kpis = [
+    {
+      label: "Total Reviews",
+      value: stats.total.toLocaleString(),
+      detail: `${stats.avgConfidence.toFixed(1)}% avg. confidence`,
+      valueClass: "text-[#F5F5F5]",
+      topBar: "bg-white/45",
+      hoverBorder: "hover:border-white/35",
+    },
+    {
+      label: "Positive Reviews",
+      value: stats.positive.toLocaleString(),
+      detail: `${formatPercent(stats.positiveRate)} of total`,
+      valueClass: "text-[#4ADE80]",
+      topBar: "bg-[#4ADE80]",
+      hoverBorder: "hover:border-[#4ADE80]/50",
+    },
+    {
+      label: "Negative Reviews",
+      value: stats.negative.toLocaleString(),
+      detail: `${formatPercent(stats.negativeRate)} of total`,
+      valueClass: "text-[#F87171]",
+      topBar: "bg-[#F87171]",
+      hoverBorder: "hover:border-[#F87171]/50",
+    },
+    {
+      label: "Model Accuracy",
+      value: formatPercent(MOCK_MODEL_METRICS.accuracy),
+      detail: "Holdout test set",
+      valueClass: "text-[#F5C518]",
+      topBar: "bg-[#F5C518]",
+      hoverBorder: "hover:border-[#F5C518]/60",
+    },
+  ];
+
   return (
-    <div>
-      <HeroSection />
-      <StatsStrip />
+    <div className="relative flex min-h-screen w-full flex-col justify-between overflow-x-hidden bg-[#0E1012] text-[#F5F5F5] lg:h-screen lg:overflow-hidden">
+      {/* Full-viewport continuous cinema background */}
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <img
+          src="/images/hero-cinema.jpg"
+          alt="Cinema auditorium illuminated by a warm amber projector beam"
+          className="h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#0a0b0d]/92 via-[#0e1012]/65 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0a0b0d]/85 via-transparent to-[#0a0b0d]/45"
+        />
+      </div>
 
-      <div className="cm-container space-y-16 py-14 sm:py-20">
-        {/* How It Works */}
-        <section aria-label="How it works" className="space-y-8">
-          <div className="space-y-1.5">
-            <h2 className="font-editorial text-[24px] font-medium leading-snug tracking-[-0.015em] text-[var(--cm-ink)] sm:text-[28px]">
-              How It Works
-            </h2>
-            <p className="text-[15px] text-[var(--cm-ink-secondary)] sm:text-[16px]">
-              Three simple steps from raw review text to sentiment prediction.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {STEPS.map((step) => {
-              const Icon = step.icon;
-              return (
-                <div
-                  key={step.number}
-                  className="flex flex-col gap-4 border border-[var(--cm-border)] bg-[var(--cm-surface-elevated)] p-6 sm:p-7"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center border border-[var(--cm-border-strong)] text-[#EAB54A]">
-                      <Icon className="h-5 w-5" strokeWidth={1.6} />
-                    </div>
-                    <span className="text-[13px] font-medium text-[var(--cm-ink-secondary)]">
-                      {step.number}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <h3 className="font-editorial text-[20px] font-medium text-[var(--cm-ink)]">
-                      {step.title}
-                    </h3>
-                    <p className="text-[15px] leading-relaxed text-[var(--cm-ink-secondary)]">
-                      {step.description}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Call to Action */}
-        <section
-          aria-label="Get started"
-          className="flex flex-col items-center justify-center border-t border-[var(--cm-border)] pt-14 text-center sm:pt-16"
+      {/* Main viewport-locked content */}
+      <div className="cm-container relative z-10 flex flex-1 flex-col justify-between pt-[108px] pb-8 sm:pt-[118px] sm:pb-10 lg:pb-12">
+        {/* Hero block */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="my-auto max-w-3xl py-8"
         >
-          <h2 className="font-editorial text-[28px] font-medium tracking-[-0.02em] text-[var(--cm-ink)] sm:text-[34px]">
-            Ready to test the model?
-          </h2>
-          <p className="mt-2.5 max-w-md text-[15px] text-[var(--cm-ink-secondary)] sm:text-[16px]">
-            Enter any movie review and get an instant sentiment prediction.
+          <h1 className="font-editorial text-[44px] font-medium leading-[1.06] tracking-[-0.02em] text-[#F5F5F5] sm:text-[60px] lg:text-[68px]">
+            Every Review Tells a Story.
+          </h1>
+
+          <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[#E4E4E7] sm:text-[19px]">
+            Discover audience sentiment through movie reviews.
           </p>
-          <Link
-            href="/analyzer"
-            className="mt-7 inline-flex items-center gap-2 rounded-[2px] border border-[#EAB54A] bg-[#EAB54A] px-6 py-3 text-[15px] font-medium text-[#151719] transition-colors hover:bg-[#f0c05f] sm:text-[16px]"
-          >
-            <span>Analyze a Review</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-          </Link>
+
+          <div className="mt-9 flex flex-wrap items-center gap-4">
+            <Link
+              href="/analyzer"
+              className="inline-flex items-center gap-2 rounded-[3px] border border-[#EAB54A] bg-[#EAB54A] px-6 py-3 text-[15px] font-medium text-[#151719] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#f5c518] hover:shadow-[0_0_26px_rgba(245,197,24,0.4)] sm:text-[16px]"
+            >
+              <span>Analyze Review</span>
+            </Link>
+            <Link
+              href="/model-insights"
+              className="inline-flex items-center gap-2 rounded-[3px] border border-white/35 bg-black/25 px-6 py-3 text-[15px] font-medium text-[#F5F5F5] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#F5C518]/80 hover:bg-black/40 sm:text-[16px]"
+            >
+              <span>Model Insights</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          </div>
+        </motion.div>
+
+        {/* Glassmorphic KPI cards near bottom */}
+        <section aria-label="Key metrics" className="w-full pt-4">
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+            {kpis.map((item, idx) => (
+              <motion.div
+                key={item.label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.08 + idx * 0.05 }}
+                className={`group relative overflow-hidden rounded-[4px] border border-white/15 bg-black/40 p-5 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-black/50 sm:p-6 ${item.hoverBorder}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-[2px] opacity-90 transition-opacity group-hover:opacity-100 ${item.topBar}`}
+                />
+                <span className="block text-[13px] font-medium text-[#D4D4D8] sm:text-[14px]">
+                  {item.label}
+                </span>
+                <span
+                  className={`mt-2.5 block font-editorial tabular-nums text-[32px] font-semibold leading-none tracking-[-0.02em] sm:text-[38px] lg:text-[42px] ${item.valueClass}`}
+                >
+                  {item.value}
+                </span>
+                <span className="mt-2 block text-[13px] text-[#B5B5B5] sm:text-[14px]">
+                  {item.detail}
+                </span>
+              </motion.div>
+            ))}
+          </div>
         </section>
       </div>
     </div>

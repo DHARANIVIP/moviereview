@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
 import {
   ActionButton,
-  DemoBadge,
   SentimentMark,
 } from "@/components/ui/EditorialPrimitives";
 import { cn, formatDateHeading, formatPercent, formatTime } from "@/lib/utils";
@@ -71,7 +70,6 @@ export function ReviewDetailModal({
                   <h2 className="font-editorial text-[24px] font-medium text-[var(--cm-ink)] sm:text-[26px]">
                     {review.movieTitle}
                   </h2>
-                  {review.source === "mock" && <DemoBadge label="Demo Mode" />}
                 </div>
                 <p className="text-[14px] text-[var(--cm-ink-secondary)]">
                   {formatDateHeading(review.analyzedAt)} · {formatTime(review.analyzedAt)}

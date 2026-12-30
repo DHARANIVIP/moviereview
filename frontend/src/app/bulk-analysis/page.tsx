@@ -17,7 +17,6 @@ import {
 import { BulkSummaryStrip } from "@/components/bulk-analysis/BulkSummaryStrip";
 import {
   ActionButton,
-  DemoBadge,
   EmptyState,
   SectionHeading,
   SentimentMark,
@@ -29,7 +28,6 @@ import {
   triggerCsvDownload,
 } from "@/lib/csvExport";
 import { cn, formatPercent, generateId, parseCsvLine, truncateText } from "@/lib/utils";
-import { apiConfig } from "@/services/api";
 import { analyzeReview } from "@/services/sentimentService";
 import type { BulkAnalysisItem, SentimentLabel } from "@/types/sentiment";
 
@@ -266,7 +264,6 @@ export default function BulkAnalysisPage() {
       <SectionHeading
         asPage
         title="Bulk Analysis"
-        badge={apiConfig.useMock ? <DemoBadge label="Demo Mode" /> : undefined}
         action={
           <>
             <ActionButton variant="outline" size="sm" onClick={handleDownloadTemplate}>

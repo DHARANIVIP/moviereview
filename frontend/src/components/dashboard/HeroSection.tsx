@@ -4,7 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { apiConfig } from "@/services/api";
 
 export function HeroSection() {
   return (
@@ -17,46 +16,39 @@ export function HeroSection() {
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#151719]/95 via-[#151719]/80 to-[#151719]/40"
+          className="absolute inset-0 bg-gradient-to-r from-[#0e1012]/97 via-[#151719]/82 to-[#151719]/30"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#151719]/85 via-transparent to-[#151719]/45"
+          className="absolute inset-0 bg-gradient-to-t from-[#121315]/92 via-transparent to-[#121315]/50"
         />
       </div>
 
-      <div className="cm-container relative flex min-h-[380px] flex-col justify-center py-14 sm:min-h-[420px] sm:py-16">
+      <div className="cm-container relative flex min-h-[420px] flex-col justify-center py-16 sm:min-h-[480px] sm:py-24">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: "easeOut" }}
           className="max-w-3xl"
         >
-          {apiConfig.useMock && (
-            <span className="mb-5 inline-flex items-center gap-2 rounded-[2px] border border-[#EAB54A]/60 bg-[#151719]/75 px-2.5 py-1 text-[13px] font-medium text-[#EAB54A]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#EAB54A]" />
-              Demo Mode
-            </span>
-          )}
-
-          <h1 className="font-editorial text-[40px] font-medium leading-[1.08] tracking-[-0.02em] text-[#F5F5F5] sm:text-[56px] lg:text-[64px]">
+          <h1 className="font-editorial text-[42px] font-medium leading-[1.06] tracking-[-0.02em] text-[#F5F5F5] sm:text-[58px] lg:text-[66px]">
             Every Review Tells a Story.
           </h1>
 
-          <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-[#E4E4E7] sm:text-[18px]">
+          <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-[#E4E4E7] sm:text-[19px]">
             Discover audience sentiment through movie reviews.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3.5">
+          <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link
               href="/analyzer"
-              className="inline-flex items-center gap-2 rounded-[2px] border border-[#EAB54A] bg-[#EAB54A] px-5 py-3 text-[15px] font-medium text-[#151719] transition-colors hover:bg-[#f0c05f] sm:text-[16px]"
+              className="inline-flex items-center gap-2 rounded-[3px] border border-[#EAB54A] bg-[#EAB54A] px-6 py-3 text-[15px] font-medium text-[#151719] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#f5c518] hover:shadow-[0_0_24px_rgba(245,197,24,0.35)] sm:text-[16px]"
             >
               <span>Analyze Review</span>
             </Link>
             <Link
               href="/model-insights"
-              className="inline-flex items-center gap-2 rounded-[2px] border border-[#F5F5F5]/45 bg-[#151719]/35 px-5 py-3 text-[15px] font-medium text-[#F5F5F5] transition-colors hover:border-[#F5F5F5] hover:bg-[#F5F5F5]/12 sm:text-[16px]"
+              className="inline-flex items-center gap-2 rounded-[3px] border border-[#F5F5F5]/40 bg-[#151719]/40 px-6 py-3 text-[15px] font-medium text-[#F5F5F5] backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#EAB54A]/80 hover:bg-[#F5F5F5]/10 sm:text-[16px]"
             >
               <span>Model Insights</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} />

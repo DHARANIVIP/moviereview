@@ -68,8 +68,17 @@ export function Navbar() {
     return pathname.startsWith(href);
   };
 
+  const isOverview = pathname === "/";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--cm-border)] bg-[var(--cm-surface)]">
+    <header
+      className={cn(
+        "z-40 w-full transition-colors duration-200",
+        isOverview
+          ? "fixed top-0 left-0 right-0 border-b border-white/10 bg-black/25 text-[#F5F5F5] backdrop-blur-md"
+          : "sticky top-0 border-b border-[var(--cm-border)] bg-[var(--cm-surface)]"
+      )}
+    >
       <div className="flex h-[75px] w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
@@ -77,7 +86,9 @@ export function Navbar() {
           className="shrink-0 focus-visible:outline-offset-4"
           aria-label="CineMood home"
         >
-          <CineMoodLogo />
+          <CineMoodLogo
+            className={isOverview ? "[&_span]:text-[#F5F5F5] text-[#F5F5F5]" : undefined}
+          />
         </Link>
 
         {/* Desktop horizontal nav */}
@@ -93,7 +104,11 @@ export function Navbar() {
                 href={item.href}
                 className={cn(
                   "relative flex h-full items-center whitespace-nowrap text-[16px] font-medium tracking-[0.01em] transition-colors duration-150 xl:text-[17px]",
-                  active
+                  isOverview
+                    ? active
+                      ? "text-[#F5F5F5]"
+                      : "text-[#F5F5F5]/75 hover:text-[#F5F5F5]"
+                    : active
                     ? "text-[var(--cm-ink)]"
                     : "text-[var(--cm-ink-secondary)] hover:text-[var(--cm-ink)]"
                 )}

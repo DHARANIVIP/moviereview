@@ -8,7 +8,7 @@ import {
 } from "@/components/model-insights/DatasetCharts";
 import { PipelineDiagram } from "@/components/model-insights/PipelineDiagram";
 import { RocCurveChart } from "@/components/model-insights/RocCurveChart";
-import { DemoBadge, SectionHeading } from "@/components/ui/EditorialPrimitives";
+import { SectionHeading } from "@/components/ui/EditorialPrimitives";
 import { MOCK_MODEL_METRICS } from "@/data/mockMetrics";
 import { cn, formatPercent } from "@/lib/utils";
 
@@ -30,7 +30,6 @@ export default function ModelInsightsPage() {
       <SectionHeading
         asPage
         title="Model Performance"
-        badge={m.isMockData ? <DemoBadge label="Demo Mode" /> : undefined}
         description={`${m.modelName} · ${m.vectorizer}`}
       />
 
