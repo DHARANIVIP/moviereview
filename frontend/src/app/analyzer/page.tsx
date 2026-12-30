@@ -36,12 +36,17 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  maxAlternatives: number;
   onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onnomatch: (() => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 }
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
@@ -67,12 +72,15 @@ export default function AnalyzerPage() {
   const [isListening, setIsListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const shouldListenRef = useRef<boolean>(false);
   const baseTextRef = useRef<string>("");
+  const finalTranscriptRef = useRef<string>("");
 
   useEffect(() => {
     return () => {
+      shouldListenRef.current = false;
       try {
-        recognitionRef.current?.stop();
+        recognitionRef.current?.abort();
       } catch {
         // ignore cleanup errors
       }
@@ -81,6 +89,7 @@ export default function AnalyzerPage() {
   }, []);
 
   const stopListening = useCallback(() => {
+    shouldListenRef.current = false;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -110,54 +119,98 @@ export default function AnalyzerPage() {
     if (error) setError(null);
 
     baseTextRef.current = reviewText.trimEnd();
+    finalTranscriptRef.current = "";
+    shouldListenRef.current = true;
 
     try {
       const recognition = new Ctor();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = navigator.language || "en-US";
+      recognition.lang = "en-US";
+      recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
         setIsListening(true);
-        setVoiceMessage("Listening — speak your movie review now…");
+        setVoiceMessage("Listening — speak now…");
+      };
+
+      recognition.onaudiostart = () => {
+        setVoiceMessage("Microphone active — speak your review…");
+      };
+
+      recognition.onspeechstart = () => {
+        setVoiceMessage("Speech detected — transcribing…");
       };
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
-        const parts: string[] = [];
-        for (let i = 0; i < event.results.length; i++) {
-          const piece = event.results[i][0]?.transcript?.trim() ?? "";
-          if (piece) parts.push(piece);
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = (event.results[i][0]?.transcript ?? "").trim();
+          if (!piece) continue;
+          if (event.results[i].isFinal) {
+            finalTranscriptRef.current = finalTranscriptRef.current
+              ? `${finalTranscriptRef.current} ${piece}`
+              : piece;
+          } else {
+            interim = interim ? `${interim} ${piece}` : piece;
+          }
         }
-        const spoken = parts.join(" ").trim();
-        const combined = baseTextRef.current
-          ? spoken
-            ? `${baseTextRef.current} ${spoken}`
-            : baseTextRef.current
-          : spoken;
-        setReviewText(combined.slice(0, MAX_CHARS));
-        if (spoken) {
-          setVoiceMessage("Listening — transcribing live…");
-        }
+
+        const combined = [
+          baseTextRef.current,
+          finalTranscriptRef.current,
+          interim,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, MAX_CHARS);
+
+        setReviewText(combined);
+        setVoiceMessage("Listening — transcribing live…");
+      };
+
+      recognition.onnomatch = () => {
+        setVoiceMessage("Could not recognize speech. Try speaking more clearly.");
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          shouldListenRef.current = false;
           setVoiceMessage("Microphone permission was denied in browser settings.");
         } else if (event.error === "audio-capture") {
+          shouldListenRef.current = false;
           setVoiceMessage("No working microphone detected on this device.");
         } else if (event.error === "network") {
+          shouldListenRef.current = false;
           setVoiceMessage(
-            "Chrome speech-to-text requires internet access to Google Speech servers, which is unreachable on this network."
+            "Speech recognition network error — Chrome requires internet access to Google Speech servers."
           );
         } else if (event.error === "no-speech") {
-          setVoiceMessage("No speech detected. Speak closer to your mic and try again.");
+          setVoiceMessage("No speech detected yet — keep speaking or check your mic.");
         } else if (event.error !== "aborted") {
+          shouldListenRef.current = false;
           setVoiceMessage(`Voice input stopped (${event.error}).`);
         }
-        setIsListening(false);
+        if (!shouldListenRef.current) {
+          setIsListening(false);
+        }
       };
 
       recognition.onend = () => {
+        if (shouldListenRef.current) {
+          // Persist finalized text before restarting continuous session
+          baseTextRef.current = [baseTextRef.current, finalTranscriptRef.current]
+            .filter(Boolean)
+            .join(" ");
+          finalTranscriptRef.current = "";
+          try {
+            recognition.start();
+            return;
+          } catch {
+            // Fall through to stopped state if restart fails
+          }
+        }
+        shouldListenRef.current = false;
         setIsListening(false);
       };
 
@@ -165,6 +218,7 @@ export default function AnalyzerPage() {
       recognition.start();
       setIsListening(true);
     } catch {
+      shouldListenRef.current = false;
       setIsListening(false);
       setVoiceMessage("Unable to start voice recognition.");
     }
