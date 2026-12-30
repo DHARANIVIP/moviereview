@@ -154,39 +154,16 @@ def inject_styles() -> None:
             letter-spacing: -0.015em;
           }
 
-          /* Top Editorial Navbar */
-          .cm-brand {
-            font-family: Georgia, "Playfair Display", serif;
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #18181B;
-            letter-spacing: -0.02em;
-            line-height: 1.2;
-          }
-          .cm-nav-divider {
-            border: 0;
-            border-top: 1px solid #E4E0D7;
-            margin: 0.65rem 0 1.4rem 0;
-          }
-          /* Style navbar buttons to look like clean text tabs */
-          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button {
-            background: transparent !important;
-            border: none !important;
-            border-bottom: 2px solid transparent !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
-            color: #52525B !important;
+          /* Editorial Tabs Navbar */
+          div[data-testid="stTabs"] button[role="tab"] {
+            font-size: 0.96rem !important;
             font-weight: 500 !important;
-            font-size: 0.95rem !important;
-            padding: 0.35rem 0.25rem !important;
+            color: #52525B !important;
+            padding: 0.5rem 0.9rem !important;
           }
-          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button:hover {
-            color: #18181B !important;
-          }
-          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button[kind="primary"] {
+          div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
             color: #18181B !important;
             font-weight: 600 !important;
-            border-bottom: 2px solid #D99B26 !important;
           }
 
           /* Overview Cinema Hero */
@@ -343,10 +320,6 @@ def inject_styles() -> None:
     )
 
 
-def _set_page(page: str) -> None:
-    st.session_state.page = page
-
-
 def _load_sample(title: str, body: str) -> None:
     st.session_state.movie_title = title
     st.session_state.review_text = body
@@ -356,25 +329,6 @@ def _clear_editor() -> None:
     st.session_state.movie_title = ""
     st.session_state.review_text = ""
     st.session_state.last_result = None
-
-
-def render_header() -> None:
-    col_brand, col_nav = st.columns([1.4, 2.2], vertical_alignment="center")
-    with col_brand:
-        st.markdown('<div class="cm-brand">🎬 CineMood</div>', unsafe_allow_html=True)
-    with col_nav:
-        nav_cols = st.columns(len(PAGES))
-        for idx, name in enumerate(PAGES):
-            is_active = st.session_state.page == name
-            nav_cols[idx].button(
-                name,
-                key=f"nav_{name}",
-                type="primary" if is_active else "secondary",
-                use_container_width=True,
-                on_click=_set_page,
-                args=(name,),
-            )
-    st.markdown('<hr class="cm-nav-divider" />', unsafe_allow_html=True)
 
 
 def render_overview(metrics: dict[str, Any]) -> None:
@@ -400,27 +354,13 @@ def render_overview(metrics: dict[str, Any]) -> None:
         <div class="cm-hero" style="{bg_css}">
           <h1>Every Review Tells a Story.</h1>
           <p>Discover audience sentiment through movie reviews powered by TF-IDF &amp; Calibrated Logistic Regression.</p>
+          <p style="margin-top:1rem;font-size:0.95rem;color:#EAB54A;font-weight:600;">Select the <em>Analyze</em> tab above to test a movie review →</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    c1, c2, _ = st.columns([1.05, 1.05, 3])
-    c1.button(
-        "Analyze Review →",
-        type="primary",
-        use_container_width=True,
-        on_click=_set_page,
-        args=("Analyze",),
-    )
-    c2.button(
-        "Model Insights →",
-        use_container_width=True,
-        on_click=_set_page,
-        args=("Model Insights",),
-    )
-
-    st.markdown("<div style='height:1.1rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:0.6rem;'></div>", unsafe_allow_html=True)
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown(
         f'<div class="cm-kpi" style="border-top-color:#71717A;"><div class="cm-kpi-label">Total Reviews</div>'
@@ -835,8 +775,6 @@ def render_insights(metrics: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    if "page" not in st.session_state:
-        st.session_state.page = "Overview"
     if "history" not in st.session_state:
         st.session_state.history = []
     if "movie_title" not in st.session_state:
@@ -846,16 +784,20 @@ def main() -> None:
 
     inject_styles()
     sentiment_pipeline, features, feature_names, coefs, metrics = load_artifacts()
-    render_header()
 
-    page = st.session_state.page
-    if page == "Overview":
+    st.markdown(
+        '<div style="font-family:Georgia,serif;font-size:1.55rem;font-weight:700;color:#18181B;margin-bottom:0.35rem;">🎬 CineMood</div>',
+        unsafe_allow_html=True,
+    )
+
+    tab_overview, tab_analyze, tab_history, tab_insights = st.tabs(PAGES)
+    with tab_overview:
         render_overview(metrics)
-    elif page == "Analyze":
+    with tab_analyze:
         render_analyze(sentiment_pipeline, features, feature_names, coefs)
-    elif page == "Review History":
+    with tab_history:
         render_history()
-    elif page == "Model Insights":
+    with tab_insights:
         render_insights(metrics)
 
     st.markdown(
