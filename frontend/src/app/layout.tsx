@@ -1,24 +1,8 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
 import { AppShell } from "@/components/layout/AppShell";
 import { ReviewProvider } from "@/context/ReviewContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-  weight: ["300", "400", "500", "600", "700"],
-});
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-});
 
 export const metadata: Metadata = {
   title: "CineMood — Editorial Movie Review Sentiment Intelligence",
@@ -51,10 +35,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${playfair.variable}`}
       suppressHydrationWarning
     >
       <head>
+        <style>{`:root{--font-inter:'Inter',system-ui,-apple-system,sans-serif;--font-playfair:'Playfair Display',Georgia,serif;}`}</style>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen antialiased selection:bg-[#EAB54A]/30 selection:text-[#151719] dark:selection:text-[#F5F3EE]">

@@ -35,10 +35,14 @@ export async function POST(request: NextRequest) {
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => "");
-      return NextResponse.json(
-        { detail: errorText || `Backend returned status ${res.status}` },
-        { status: res.status }
-      );
+      let detail = errorText || `Backend returned status ${res.status}`;
+      try {
+        const parsed = JSON.parse(errorText) as { detail?: string };
+        if (parsed?.detail) detail = parsed.detail;
+      } catch {
+        // Keep raw text when response is not JSON
+      }
+      return NextResponse.json({ detail }, { status: res.status });
     }
 
     const data = (await res.json()) as BackendPredictResponse;
