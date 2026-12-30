@@ -1,0 +1,17 @@
+import { NextResponse } from "next/server";
+
+const API_BASE_URL = (process.env.API_BASE_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+
+export async function GET() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/metrics`, { cache: "no-store" });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch {
+    return NextResponse.json(
+      { detail: "FastAPI backend metrics endpoint is unreachable." },
+      { status: 503 }
+    );
+  }
+}
+

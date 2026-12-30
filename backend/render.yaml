@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: cinemood-sentiment-api
+    runtime: python
+    rootDir: .
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: INFERENCE_MODE
+        value: auto
+      - key: HF_PROVIDER
+        value: hf-inference
+      - key: HF_MODEL_ID
+        value: distilbert/distilbert-base-uncased-finetuned-sst-2-english
+      - key: HF_TOKEN
+        sync: false
+      - key: BACKEND_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:3000,http://127.0.0.1:3000
+      - key: MAX_BATCH_SIZE
+        value: "100"
+
