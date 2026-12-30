@@ -448,91 +448,144 @@ def render_overview(metrics: dict[str, Any]) -> None:
     )
 
 
-def render_voice_helper() -> None:
-    with st.expander("🎙️ Voice Input (Chrome / Edge)", expanded=False):
-        st.caption(
-            "Speak your review below, click **Copy Transcript**, and paste into the Movie Review box (or press **Win + H** directly inside the Movie Review box on Windows)."
-        )
-        components.html(
-            """
-            <div style="font-family: -apple-system, sans-serif; display: flex; flex-direction: column; gap: 8px;">
-              <div style="display: flex; gap: 8px; align-items: center;">
-                <button id="micBtn" style="padding: 6px 14px; border-radius: 4px; border: 1px solid #D99B26; background: #EAB54A; color: #151719; font-weight: 600; cursor: pointer;">
-                  Start Voice Input
-                </button>
-                <button id="copyBtn" style="padding: 6px 12px; border-radius: 4px; border: 1px solid #D4D4D8; background: #FFFFFF; color: #18181B; cursor: pointer;">
-                  Copy Transcript
-                </button>
-                <span id="status" style="font-size: 13px; color: #52525B;">Ready</span>
-              </div>
-              <textarea id="transcript" rows="3" placeholder="Spoken words will appear here..." style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #DDD8CE; font-size: 14px; box-sizing: border-box;"></textarea>
-            </div>
-            <script>
-              const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-              const micBtn = document.getElementById("micBtn");
-              const copyBtn = document.getElementById("copyBtn");
-              const statusEl = document.getElementById("status");
-              const box = document.getElementById("transcript");
-              let rec = null;
-              let listening = false;
-              let finalText = "";
+def render_voice_input() -> None:
+    components.html(
+        """
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F5F3EE; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0;">
+          <button id="micBtn" type="button" style="padding: 7px 14px; border-radius: 4px; border: 1px solid #DDD8CE; background: #FFFFFF; color: #18181B; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+            🎙️ Voice Input
+          </button>
+          <span id="status" style="font-size: 13px; color: #52525B;">Speak directly into the Movie Review box</span>
+        </div>
+        <script>
+          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          const micBtn = document.getElementById("micBtn");
+          const statusEl = document.getElementById("status");
+          let rec = null;
+          let listening = false;
+          let baseText = "";
+          let finalTranscript = "";
 
-              if (!SpeechRec) {
-                statusEl.textContent = "SpeechRecognition not supported in this browser (use Chrome/Edge or Win+H).";
-                micBtn.disabled = true;
-              } else {
-                rec = new SpeechRec();
-                rec.continuous = true;
-                rec.interimResults = true;
-                rec.lang = "en-US";
-                rec.onresult = (e) => {
-                  let interim = "";
-                  for (let i = e.resultIndex; i < e.results.length; i++) {
-                    const t = e.results[i][0].transcript;
-                    if (e.results[i].isFinal) finalText += (finalText ? " " : "") + t.trim();
-                    else interim += t;
-                  }
-                  box.value = (finalText + (interim ? " " + interim : "")).trim();
-                };
-                rec.onerror = (e) => {
-                  statusEl.textContent = "Mic error: " + e.error;
-                  listening = false;
-                  micBtn.textContent = "Start Voice Input";
-                };
-                rec.onend = () => {
-                  if (listening) {
-                    listening = false;
-                    micBtn.textContent = "Start Voice Input";
-                    statusEl.textContent = "Stopped";
-                  }
-                };
-              }
+          function getReviewTextarea() {
+            try {
+              const doc = window.parent.document;
+              return (
+                doc.querySelector('textarea[aria-label="MOVIE REVIEW"]') ||
+                doc.querySelector("textarea")
+              );
+            } catch (e) {
+              return null;
+            }
+          }
 
-              micBtn.onclick = () => {
-                if (!rec) return;
-                if (!listening) {
-                  finalText = box.value.trim();
-                  listening = true;
-                  rec.start();
-                  micBtn.textContent = "Stop Listening";
-                  statusEl.textContent = "Listening — speak now...";
+          function writeToTextarea(text, commit) {
+            const ta = getReviewTextarea();
+            if (!ta) return false;
+            const setter = Object.getOwnPropertyDescriptor(
+              window.parent.HTMLTextAreaElement.prototype,
+              "value"
+            ).set;
+            if (commit) ta.focus();
+            setter.call(ta, text);
+            ta.dispatchEvent(new window.parent.Event("input", { bubbles: true }));
+            if (commit) {
+              ta.dispatchEvent(new window.parent.Event("change", { bubbles: true }));
+              ta.blur();
+            }
+            return true;
+          }
+
+          function setIdleUI(msg, isError) {
+            listening = false;
+            micBtn.textContent = "🎙️ Voice Input";
+            micBtn.style.background = "#FFFFFF";
+            micBtn.style.borderColor = "#DDD8CE";
+            micBtn.style.color = "#18181B";
+            statusEl.textContent = msg;
+            statusEl.style.color = isError ? "#B03030" : "#52525B";
+          }
+
+          if (!SpeechRec) {
+            micBtn.disabled = true;
+            micBtn.style.opacity = "0.55";
+            micBtn.style.cursor = "not-allowed";
+            statusEl.textContent = "Voice Input requires Chrome or Edge (or press Win + H on Windows).";
+            statusEl.style.color = "#B03030";
+          } else {
+            rec = new SpeechRec();
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.lang = "en-US";
+
+            rec.onresult = (e) => {
+              let interim = "";
+              for (let i = e.resultIndex; i < e.results.length; i++) {
+                const piece = e.results[i][0].transcript;
+                if (e.results[i].isFinal) {
+                  finalTranscript += (finalTranscript ? " " : "") + piece.trim();
                 } else {
-                  listening = false;
-                  rec.stop();
-                  micBtn.textContent = "Start Voice Input";
-                  statusEl.textContent = "Stopped";
+                  interim += piece;
                 }
-              };
+              }
+              const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
+              const combined = baseText && spoken ? baseText + " " + spoken : baseText || spoken;
+              writeToTextarea(combined, false);
+              statusEl.textContent = "Listening — transcribing into Movie Review...";
+            };
 
-              copyBtn.onclick = async () => {
-                if (!box.value) return;
-                await navigator.clipboard.writeText(box.value);
-                statusEl.textContent = "Copied! Paste into Movie Review.";
-              };
-            </script>
-            """,
-            height=155,
-        )
+            rec.onerror = (e) => {
+              if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+                setIdleUI("Microphone permission denied. Allow mic access in browser settings.", true);
+              } else if (e.error === "no-speech") {
+                setIdleUI("No speech detected. Click Voice Input to try again.", false);
+              } else {
+                setIdleUI("Mic error: " + e.error, true);
+              }
+            };
+
+            rec.onend = () => {
+              if (listening) {
+                const combined = baseText && finalTranscript
+                  ? baseText + " " + finalTranscript
+                  : baseText || finalTranscript;
+                if (combined) writeToTextarea(combined.trim(), true);
+                setIdleUI("Voice input added. Click Analyze Review →", false);
+              }
+            };
+          }
+
+          micBtn.onclick = () => {
+            if (!rec) return;
+            if (!listening) {
+              const ta = getReviewTextarea();
+              baseText = ta ? ta.value.trim() : "";
+              finalTranscript = "";
+              listening = true;
+              micBtn.textContent = "🔴 Stop Voice";
+              micBtn.style.background = "rgba(176, 48, 48, 0.08)";
+              micBtn.style.borderColor = "#B03030";
+              micBtn.style.color = "#B03030";
+              statusEl.textContent = "Listening — speak now...";
+              statusEl.style.color = "#B03030";
+              try {
+                rec.start();
+              } catch (err) {
+                setIdleUI("Could not start microphone: " + err.message, true);
+              }
+            } else {
+              const combined = baseText && finalTranscript
+                ? baseText + " " + finalTranscript
+                : baseText || finalTranscript;
+              listening = false;
+              rec.stop();
+              if (combined) writeToTextarea(combined.trim(), true);
+              setIdleUI("Voice input added. Click Analyze Review →", false);
+            }
+          };
+        </script>
+        """,
+        height=44,
+    )
 
 
 def render_analyze(
@@ -564,6 +617,8 @@ def render_analyze(
         words = len(review_text.strip().split()) if review_text.strip() else 0
         st.caption(f"{words} words · {len(review_text)} / 10,000 chars")
 
+        render_voice_input()
+
         b_col1, b_col2, _ = st.columns([1.3, 0.8, 1.5])
         analyze_clicked = b_col1.button("Analyze Review →", type="primary", use_container_width=True)
         b_col2.button("Clear", key="clear_btn", use_container_width=True, on_click=_clear_editor)
@@ -578,8 +633,6 @@ def render_analyze(
                 on_click=_load_sample,
                 args=(title, body),
             )
-
-        render_voice_helper()
 
     with col_right:
         if analyze_clicked:
