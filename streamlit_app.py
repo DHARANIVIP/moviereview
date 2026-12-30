@@ -1,8 +1,9 @@
-"""CineMood — Q10 Movie Review Mood (Complete Streamlit Web App)."""
+"""CineMood — Q10 Movie Review Mood (Production Streamlit Web App)."""
 
 from __future__ import annotations
 
 import base64
+import html
 import json
 import sys
 import time
@@ -128,70 +129,115 @@ def inject_styles() -> None:
     st.markdown(
         """
         <style>
+          /* Hide default Streamlit chrome for a clean website feel */
+          #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
+            display: none !important;
+          }
+          header[data-testid="stHeader"] {
+            background: transparent !important;
+            height: 0 !important;
+          }
+
           .stApp {
             background-color: #F5F3EE;
             color: #18181B;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           }
           .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2.5rem;
-            max-width: 1200px;
+            padding-top: 1.1rem !important;
+            padding-bottom: 2.5rem !important;
+            max-width: 1180px !important;
           }
           h1, h2, h3, .cm-serif {
-            font-family: Georgia, 'Playfair Display', serif !important;
+            font-family: Georgia, "Playfair Display", serif !important;
             color: #18181B;
+            letter-spacing: -0.015em;
           }
+
+          /* Top Editorial Navbar */
           .cm-brand {
-            font-family: Georgia, 'Playfair Display', serif;
-            font-size: 1.45rem;
+            font-family: Georgia, "Playfair Display", serif;
+            font-size: 1.5rem;
             font-weight: 700;
             color: #18181B;
             letter-spacing: -0.02em;
+            line-height: 1.2;
           }
+          .cm-nav-divider {
+            border: 0;
+            border-top: 1px solid #E4E0D7;
+            margin: 0.65rem 0 1.4rem 0;
+          }
+          /* Style navbar buttons to look like clean text tabs */
+          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button {
+            background: transparent !important;
+            border: none !important;
+            border-bottom: 2px solid transparent !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            color: #52525B !important;
+            font-weight: 500 !important;
+            font-size: 0.95rem !important;
+            padding: 0.35rem 0.25rem !important;
+          }
+          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button:hover {
+            color: #18181B !important;
+          }
+          div[data-testid="stHorizontalBlock"]:first-of-type div.stButton > button[kind="primary"] {
+            color: #18181B !important;
+            font-weight: 600 !important;
+            border-bottom: 2px solid #D99B26 !important;
+          }
+
+          /* Overview Cinema Hero */
           .cm-hero {
             position: relative;
-            border-radius: 8px;
+            border-radius: 6px;
             overflow: hidden;
-            padding: 3.2rem 2.6rem;
+            padding: 3.4rem 2.8rem;
             color: #F5F5F5;
             background-color: #0E1012;
             background-size: cover;
             background-position: center;
             border: 1px solid #27272A;
-            margin-bottom: 1.4rem;
+            margin-bottom: 1.25rem;
           }
           .cm-hero h1 {
             color: #F5F5F5 !important;
-            font-size: 2.9rem;
-            line-height: 1.08;
-            margin: 0 0 0.75rem 0;
+            font-size: 3.1rem;
+            line-height: 1.06;
+            margin: 0 0 0.85rem 0;
           }
           .cm-hero p {
             color: #E4E4E7;
             font-size: 1.12rem;
-            max-width: 560px;
+            max-width: 540px;
             margin: 0;
+            line-height: 1.55;
           }
+
+          /* KPI & Content Cards */
           .cm-kpi {
             background: #FFFFFF;
             border: 1px solid #E4E0D7;
             border-top: 3px solid #EAB54A;
-            border-radius: 6px;
-            padding: 1.1rem 1.25rem;
+            border-radius: 5px;
+            padding: 1.15rem 1.25rem;
           }
           .cm-kpi-label {
-            font-size: 0.82rem;
+            font-size: 0.76rem;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.07em;
             color: #71717A;
             font-weight: 600;
           }
           .cm-kpi-val {
             font-family: Georgia, serif;
-            font-size: 2rem;
+            font-size: 2.05rem;
             font-weight: 700;
             color: #18181B;
             margin: 0.25rem 0;
+            line-height: 1.1;
           }
           .cm-kpi-sub {
             font-size: 0.82rem;
@@ -200,66 +246,96 @@ def inject_styles() -> None:
           .cm-card {
             background: #FFFFFF;
             border: 1px solid #E4E0D7;
-            border-radius: 6px;
-            padding: 1.4rem 1.5rem;
+            border-radius: 5px;
+            padding: 1.45rem 1.5rem;
           }
+          .cm-eyebrow {
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #71717A;
+            font-weight: 600;
+          }
+
+          /* Inputs */
+          .stTextInput input, .stTextArea textarea {
+            background-color: #FFFFFF !important;
+            color: #18181B !important;
+            border: 1px solid #DDD8CE !important;
+            border-radius: 4px !important;
+          }
+          .stTextInput input:focus, .stTextArea textarea:focus {
+            border-color: #D99B26 !important;
+            box-shadow: 0 0 0 1px #D99B26 !important;
+          }
+
+          /* Verdict & Token Chips */
           .verdict-pos {
             color: #1F6E56;
-            font-size: 2.15rem;
+            font-size: 2.2rem;
             font-weight: 700;
             font-family: Georgia, serif;
-            margin: 0.2rem 0 0.6rem 0;
+            margin: 0.2rem 0 0.45rem 0;
           }
           .verdict-neg {
             color: #B03030;
-            font-size: 2.15rem;
+            font-size: 2.2rem;
             font-weight: 700;
             font-family: Georgia, serif;
-            margin: 0.2rem 0 0.6rem 0;
+            margin: 0.2rem 0 0.45rem 0;
           }
           .token-pos {
             display: inline-block;
-            margin: 3px;
+            margin: 3px 4px 3px 0;
             padding: 4px 10px;
-            border-radius: 4px;
+            border-radius: 3px;
             background: rgba(31, 110, 86, 0.10);
             color: #1F6E56;
             border: 1px solid rgba(31, 110, 86, 0.25);
-            font-family: monospace;
-            font-size: 13px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12.5px;
           }
           .token-neg {
             display: inline-block;
-            margin: 3px;
+            margin: 3px 4px 3px 0;
             padding: 4px 10px;
-            border-radius: 4px;
+            border-radius: 3px;
             background: rgba(176, 48, 48, 0.10);
             color: #B03030;
             border: 1px solid rgba(176, 48, 48, 0.25);
-            font-family: monospace;
-            font-size: 13px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 12.5px;
           }
-          .cm-footer {
-            margin-top: 2.5rem;
-            padding-top: 1rem;
-            border-top: 1px solid #E4E0D7;
-            color: #71717A;
-            font-size: 0.85rem;
-            display: flex;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-          }
-          /* Primary gold button styling */
+
+          /* Gold Primary Buttons */
           div.stButton > button[kind="primary"] {
             background-color: #EAB54A;
             color: #151719;
             border: 1px solid #D99B26;
             font-weight: 600;
+            border-radius: 4px;
           }
           div.stButton > button[kind="primary"]:hover {
             background-color: #F5C518;
             color: #151719;
+          }
+          div.stButton > button[kind="secondary"] {
+            background-color: #FFFFFF;
+            color: #18181B;
+            border: 1px solid #DDD8CE;
+            border-radius: 4px;
+          }
+
+          .cm-footer {
+            margin-top: 2.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid #E4E0D7;
+            color: #71717A;
+            font-size: 0.84rem;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
           }
         </style>
         """,
@@ -283,7 +359,7 @@ def _clear_editor() -> None:
 
 
 def render_header() -> None:
-    col_brand, col_nav = st.columns([1.2, 2.2], vertical_alignment="center")
+    col_brand, col_nav = st.columns([1.4, 2.2], vertical_alignment="center")
     with col_brand:
         st.markdown('<div class="cm-brand">🎬 CineMood</div>', unsafe_allow_html=True)
     with col_nav:
@@ -298,7 +374,7 @@ def render_header() -> None:
                 on_click=_set_page,
                 args=(name,),
             )
-    st.divider()
+    st.markdown('<hr class="cm-nav-divider" />', unsafe_allow_html=True)
 
 
 def render_overview(metrics: dict[str, Any]) -> None:
@@ -329,7 +405,7 @@ def render_overview(metrics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
 
-    c1, c2, _ = st.columns([1.1, 1.1, 3])
+    c1, c2, _ = st.columns([1.05, 1.05, 3])
     c1.button(
         "Analyze Review →",
         type="primary",
@@ -344,10 +420,10 @@ def render_overview(metrics: dict[str, Any]) -> None:
         args=("Model Insights",),
     )
 
-    st.markdown("### Session & Model Snapshot")
+    st.markdown("<div style='height:1.1rem;'></div>", unsafe_allow_html=True)
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown(
-        f'<div class="cm-kpi"><div class="cm-kpi-label">Total Reviews</div>'
+        f'<div class="cm-kpi" style="border-top-color:#71717A;"><div class="cm-kpi-label">Total Reviews</div>'
         f'<div class="cm-kpi-val">{total}</div>'
         f'<div class="cm-kpi-sub">{avg_conf:.1f}% avg. confidence</div></div>',
         unsafe_allow_html=True,
@@ -365,7 +441,7 @@ def render_overview(metrics: dict[str, Any]) -> None:
         unsafe_allow_html=True,
     )
     k4.markdown(
-        f'<div class="cm-kpi"><div class="cm-kpi-label">Model Accuracy</div>'
+        f'<div class="cm-kpi" style="border-top-color:#EAB54A;"><div class="cm-kpi-label">Model Accuracy</div>'
         f'<div class="cm-kpi-val">{acc_pct:.2f}%</div>'
         f'<div class="cm-kpi-sub">Holdout test set ({metrics.get("test_size", 0):,} reviews)</div></div>',
         unsafe_allow_html=True,
@@ -373,13 +449,13 @@ def render_overview(metrics: dict[str, Any]) -> None:
 
 
 def render_voice_helper() -> None:
-    with st.expander("🎙️ Voice Input Helper (Chrome / Edge)", expanded=False):
+    with st.expander("🎙️ Voice Input (Chrome / Edge)", expanded=False):
         st.caption(
-            "Speak your review below, then copy and paste it into the Movie Review box (or press **Win + H** directly inside the Movie Review box on Windows)."
+            "Speak your review below, click **Copy Transcript**, and paste into the Movie Review box (or press **Win + H** directly inside the Movie Review box on Windows)."
         )
         components.html(
             """
-            <div style="font-family: sans-serif; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-family: -apple-system, sans-serif; display: flex; flex-direction: column; gap: 8px;">
               <div style="display: flex; gap: 8px; align-items: center;">
                 <button id="micBtn" style="padding: 6px 14px; border-radius: 4px; border: 1px solid #D99B26; background: #EAB54A; color: #151719; font-weight: 600; cursor: pointer;">
                   Start Voice Input
@@ -389,7 +465,7 @@ def render_voice_helper() -> None:
                 </button>
                 <span id="status" style="font-size: 13px; color: #52525B;">Ready</span>
               </div>
-              <textarea id="transcript" rows="3" placeholder="Spoken words will appear here..." style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #D4D4D8; font-size: 14px;"></textarea>
+              <textarea id="transcript" rows="3" placeholder="Spoken words will appear here..." style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #DDD8CE; font-size: 14px; box-sizing: border-box;"></textarea>
             </div>
             <script>
               const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -465,29 +541,12 @@ def render_analyze(
     feature_names: np.ndarray,
     coefs: np.ndarray,
 ) -> None:
-    st.markdown("## Review Analyzer")
-    st.caption("Paste or dictate a movie review below to predict its sentiment mood and key contributing words.")
+    st.markdown("<h2 style='margin-bottom:0.2rem;'>Review Analyzer</h2>", unsafe_allow_html=True)
+    st.caption("Paste or dictate a movie review to predict its sentiment verdict and key contributing words.")
 
-    col_left, col_right = st.columns([1.3, 1], gap="large")
+    col_left, col_right = st.columns([1.25, 1], gap="large")
 
     with col_left:
-        st.markdown("**Quick Samples**")
-        sample_cols = st.columns(len(SAMPLE_REVIEWS) + 1)
-        for idx, (label, (title, body)) in enumerate(SAMPLE_REVIEWS.items()):
-            sample_cols[idx].button(
-                label,
-                key=f"sample_{label}",
-                use_container_width=True,
-                on_click=_load_sample,
-                args=(title, body),
-            )
-        sample_cols[-1].button(
-            "Clear",
-            key="clear_btn",
-            use_container_width=True,
-            on_click=_clear_editor,
-        )
-
         movie_title = st.text_input(
             "MOVIE NAME",
             key="movie_title",
@@ -505,11 +564,24 @@ def render_analyze(
         words = len(review_text.strip().split()) if review_text.strip() else 0
         st.caption(f"{words} words · {len(review_text)} / 10,000 chars")
 
-        analyze_clicked = st.button("Analyze Review →", type="primary")
+        b_col1, b_col2, _ = st.columns([1.3, 0.8, 1.5])
+        analyze_clicked = b_col1.button("Analyze Review →", type="primary", use_container_width=True)
+        b_col2.button("Clear", key="clear_btn", use_container_width=True, on_click=_clear_editor)
+
+        st.markdown("<div class='cm-eyebrow' style='margin-top:0.85rem;margin-bottom:0.4rem;'>Sample Reviews</div>", unsafe_allow_html=True)
+        sample_cols = st.columns(len(SAMPLE_REVIEWS))
+        for idx, (label, (title, body)) in enumerate(SAMPLE_REVIEWS.items()):
+            sample_cols[idx].button(
+                label,
+                key=f"sample_{label}",
+                use_container_width=True,
+                on_click=_load_sample,
+                args=(title, body),
+            )
+
         render_voice_helper()
 
     with col_right:
-        st.markdown("### Verdict")
         if analyze_clicked:
             if not review_text.strip():
                 st.error("Please enter a movie review before analyzing.")
@@ -540,49 +612,58 @@ def render_analyze(
         last = st.session_state.get("last_result")
         if not last:
             st.markdown(
-                '<div class="cm-card"><strong>Awaiting review</strong><br/>'
-                '<span style="color:#52525B;">Enter a film review on the left or pick a sample above to reveal its sentiment verdict.</span></div>',
+                """
+                <div class="cm-card">
+                  <div class="cm-eyebrow">VERDICT</div>
+                  <h3 style="margin:0.4rem 0 0.5rem 0;color:#71717A;">Awaiting review</h3>
+                  <p style="color:#52525B;margin:0;font-size:0.94rem;">
+                    Enter a film review on the left or pick a sample below the editor to reveal its sentiment verdict.
+                  </p>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
         else:
             css_cls = "verdict-pos" if last["sentiment"] == "POSITIVE" else "verdict-neg"
+            safe_title = html.escape(last["movie_title"])
             st.markdown(
-                f'<div class="cm-card">'
-                f'<div style="font-size:0.85rem;color:#71717A;text-transform:uppercase;letter-spacing:0.06em;">{last["movie_title"]}</div>'
-                f'<div class="{css_cls}">{last["sentiment"].title()} · {last["confidence"]:.2f}%</div>'
-                f'</div>',
+                f"""
+                <div class="cm-card">
+                  <div class="cm-eyebrow">VERDICT · {safe_title}</div>
+                  <div class="{css_cls}">{last["sentiment"].title()} · {last["confidence"]:.2f}%</div>
+                  <div style="font-size:0.86rem;color:#52525B;">
+                    Positive: <strong>{last["positive_probability"]:.2f}%</strong> &nbsp;·&nbsp;
+                    Negative: <strong>{last["negative_probability"]:.2f}%</strong> &nbsp;·&nbsp;
+                    Latency: <strong>{last["latency_ms"]:.2f} ms</strong>
+                  </div>
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
             st.progress(last["positive_probability"] / 100.0)
-            st.caption(
-                f"Positive: **{last['positive_probability']:.2f}%** · "
-                f"Negative: **{last['negative_probability']:.2f}%** · "
-                f"Latency: **{last['latency_ms']:.2f} ms**"
-            )
 
-            st.markdown("**Key Contributing Words**")
+            st.markdown("<div class='cm-eyebrow' style='margin-top:0.8rem;margin-bottom:0.35rem;'>Key Contributing Words</div>", unsafe_allow_html=True)
             if last["top_contributors"]:
                 chips = []
                 for item in last["top_contributors"]:
                     cls = "token-pos" if item["weight"] >= 0 else "token-neg"
                     sign = "+" if item["weight"] > 0 else ""
-                    chips.append(
-                        f'<span class="{cls}">{item["token"]} ({sign}{item["weight"]:.2f})</span>'
-                    )
+                    tok = html.escape(item["token"])
+                    chips.append(f'<span class="{cls}">{tok} ({sign}{item["weight"]:.2f})</span>')
                 st.markdown(" ".join(chips), unsafe_allow_html=True)
             else:
                 st.caption("No standout keywords detected.")
 
 
 def render_history() -> None:
-    st.markdown("## Review History")
+    st.markdown("<h2 style='margin-bottom:0.2rem;'>Review History</h2>", unsafe_allow_html=True)
     hist = st.session_state.history
     if not hist:
-        st.info("No reviews analyzed yet in this session. Go to **Analyze** to test a movie review.")
+        st.info("No reviews analyzed yet in this session. Open **Analyze** to test a movie review.")
         return
 
     f1, f2, f3 = st.columns([2, 1, 1])
-    search_q = f1.text_input("Search movie or review", placeholder="Search...", label_visibility="collapsed")
+    search_q = f1.text_input("Search", placeholder="Search movie or review...", label_visibility="collapsed")
     sentiment_filter = f2.selectbox("Filter", ["All", "POSITIVE", "NEGATIVE"], label_visibility="collapsed")
 
     df_hist = pd.DataFrame(hist)
@@ -614,7 +695,9 @@ def render_history() -> None:
 
 
 def render_insights(metrics: dict[str, Any]) -> None:
-    st.markdown("## Model Insights")
+    st.markdown("<h2 style='margin-bottom:0.2rem;'>Model Insights</h2>", unsafe_allow_html=True)
+    st.caption("Evaluation metrics on the held-out IMDB test split (9,916 deduplicated reviews).")
+
     tm = metrics.get("test_metrics", {})
     acc_pct = tm.get("accuracy", 0.0) * 100.0
     prec_pct = tm.get("precision", 0.0) * 100.0
@@ -623,25 +706,42 @@ def render_insights(metrics: dict[str, Any]) -> None:
     roc_auc = tm.get("roc_auc", 0.0)
 
     k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Accuracy", f"{acc_pct:.2f}%")
-    k2.metric("Precision", f"{prec_pct:.2f}%")
-    k3.metric("Recall", f"{rec_pct:.2f}%")
-    k4.metric("F1 Score", f"{f1_pct:.2f}%")
-    k5.metric("ROC-AUC", f"{roc_auc:.4f}")
+    for col, label, val in [
+        (k1, "Accuracy", f"{acc_pct:.2f}%"),
+        (k2, "Precision", f"{prec_pct:.2f}%"),
+        (k3, "Recall", f"{rec_pct:.2f}%"),
+        (k4, "F1 Score", f"{f1_pct:.2f}%"),
+        (k5, "ROC-AUC", f"{roc_auc:.4f}"),
+    ]:
+        col.markdown(
+            f'<div class="cm-kpi"><div class="cm-kpi-label">{label}</div>'
+            f'<div class="cm-kpi-val" style="font-size:1.7rem;">{val}</div></div>',
+            unsafe_allow_html=True,
+        )
 
-    st.markdown("### Training & Dataset Summary")
+    st.markdown("<div style='height:1rem;'></div>", unsafe_allow_html=True)
     bp = metrics.get("best_params", {})
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Dataset", ", ".join(metrics.get("datasets_used", ["imdb"])).upper())
-    s2.metric("Train / Test Split", f"{metrics.get('train_size', 0):,} / {metrics.get('test_size', 0):,}")
-    s3.metric("CV ROC-AUC", f"{metrics.get('cv_roc_auc', 0):.4f}")
-    s4.metric("Regularization (C)", str(bp.get("C", "—")))
+    st.markdown(
+        f"""
+        <div class="cm-card" style="margin-bottom:1.1rem;">
+          <div class="cm-eyebrow">Training &amp; Dataset Summary</div>
+          <p style="margin:0.45rem 0 0 0;color:#27272A;font-size:0.95rem;">
+            <strong>Algorithm:</strong> {html.escape(str(metrics.get("algorithm", "LogisticRegression")))} &nbsp;·&nbsp;
+            <strong>Dataset:</strong> {", ".join(metrics.get("datasets_used", ["imdb"])).upper()} &nbsp;·&nbsp;
+            <strong>Train / Test:</strong> {metrics.get("train_size", 0):,} / {metrics.get("test_size", 0):,} &nbsp;·&nbsp;
+            <strong>CV ROC-AUC:</strong> {metrics.get("cv_roc_auc", 0):.4f} &nbsp;·&nbsp;
+            <strong>C:</strong> {bp.get("C", "—")}
+          </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     c_left, c_right = st.columns(2, gap="large")
     with c_left:
         cm = metrics.get("confusion_matrix", {})
         if cm:
-            st.markdown("### Confusion Matrix")
+            st.markdown("#### Confusion Matrix")
             cm_df = pd.DataFrame(
                 [
                     {"Actual \\ Predicted": "Negative", "Pred Negative": cm.get("tn", 0), "Pred Positive": cm.get("fp", 0)},
@@ -653,7 +753,7 @@ def render_insights(metrics: dict[str, Any]) -> None:
     with c_right:
         per_cls = metrics.get("per_class", {})
         if per_cls:
-            st.markdown("### Per-Class Performance")
+            st.markdown("#### Per-Class Performance")
             rows = []
             for label, vals in per_cls.items():
                 rows.append(
@@ -669,7 +769,7 @@ def render_insights(metrics: dict[str, Any]) -> None:
 
     top_feats = metrics.get("top_features", [])
     if top_feats:
-        st.markdown("### Top Weighted Features")
+        st.markdown("#### Top Weighted Features")
         pos_feats = [f for f in top_feats if f.get("weight", 0) >= 0]
         neg_feats = [f for f in top_feats if f.get("weight", 0) < 0]
         p_col, n_col = st.columns(2, gap="large")
