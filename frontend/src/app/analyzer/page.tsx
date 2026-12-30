@@ -75,10 +75,19 @@ export default function AnalyzerPage() {
   const shouldListenRef = useRef<boolean>(false);
   const baseTextRef = useRef<string>("");
   const finalTranscriptRef = useRef<string>("");
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearStallTimer = useCallback(() => {
+    if (stallTimerRef.current) {
+      clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
       shouldListenRef.current = false;
+      clearStallTimer();
       try {
         recognitionRef.current?.abort();
       } catch {
@@ -86,10 +95,11 @@ export default function AnalyzerPage() {
       }
       recognitionRef.current = null;
     };
-  }, []);
+  }, [clearStallTimer]);
 
   const stopListening = useCallback(() => {
     shouldListenRef.current = false;
+    clearStallTimer();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -98,7 +108,7 @@ export default function AnalyzerPage() {
       }
     }
     setIsListening(false);
-  }, []);
+  }, [clearStallTimer]);
 
   const toggleVoiceInput = () => {
     if (isListening) {
@@ -124,7 +134,8 @@ export default function AnalyzerPage() {
 
     try {
       const recognition = new Ctor();
-      recognition.continuous = true;
+      // continuous=false flushes each spoken phrase immediately; onend auto-restarts while listening
+      recognition.continuous = false;
       recognition.interimResults = true;
       recognition.lang = "en-US";
       recognition.maxAlternatives = 1;
@@ -140,9 +151,16 @@ export default function AnalyzerPage() {
 
       recognition.onspeechstart = () => {
         setVoiceMessage("Speech detected — transcribing…");
+        clearStallTimer();
+        stallTimerRef.current = setTimeout(() => {
+          setVoiceMessage(
+            "Speech detected, but Google Speech servers are not responding on this network. Tip: click inside the box and press Win + H to use Windows Voice Typing."
+          );
+        }, 6000);
       };
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        clearStallTimer();
         let interim = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = (event.results[i][0]?.transcript ?? "").trim();
@@ -170,10 +188,12 @@ export default function AnalyzerPage() {
       };
 
       recognition.onnomatch = () => {
+        clearStallTimer();
         setVoiceMessage("Could not recognize speech. Try speaking more clearly.");
       };
 
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        clearStallTimer();
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           shouldListenRef.current = false;
           setVoiceMessage("Microphone permission was denied in browser settings.");
@@ -183,10 +203,10 @@ export default function AnalyzerPage() {
         } else if (event.error === "network") {
           shouldListenRef.current = false;
           setVoiceMessage(
-            "Speech recognition network error — Chrome requires internet access to Google Speech servers."
+            "Google Speech server unreachable on this network. Tip: click the text box and press Win + H for Windows Voice Typing."
           );
         } else if (event.error === "no-speech") {
-          setVoiceMessage("No speech detected yet — keep speaking or check your mic.");
+          setVoiceMessage("Listening — speak closer to your mic…");
         } else if (event.error !== "aborted") {
           shouldListenRef.current = false;
           setVoiceMessage(`Voice input stopped (${event.error}).`);
@@ -197,8 +217,8 @@ export default function AnalyzerPage() {
       };
 
       recognition.onend = () => {
+        clearStallTimer();
         if (shouldListenRef.current) {
-          // Persist finalized text before restarting continuous session
           baseTextRef.current = [baseTextRef.current, finalTranscriptRef.current]
             .filter(Boolean)
             .join(" ");
