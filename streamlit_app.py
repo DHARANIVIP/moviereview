@@ -391,16 +391,32 @@ def render_overview(metrics: dict[str, Any]) -> None:
 def render_voice_input() -> None:
     components.html(
         """
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F5F3EE; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0;">
-          <button id="micBtn" type="button" style="padding: 7px 14px; border-radius: 4px; border: 1px solid #DDD8CE; background: #FFFFFF; color: #18181B; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-            🎙️ Voice Input
-          </button>
-          <span id="status" style="font-size: 13px; color: #52525B;">Speak directly into the Movie Review box</span>
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F5F3EE; display: flex; flex-direction: column; gap: 6px; padding: 2px 0;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button id="micBtn" type="button" style="padding: 7px 14px; border-radius: 4px; border: 1px solid #DDD8CE; background: #FFFFFF; color: #18181B; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+              🎙️ Voice Input
+            </button>
+            <span id="status" style="font-size: 13px; color: #52525B;">Click Voice Input and speak (Chrome / Edge)</span>
+          </div>
+          <div id="livePreview" style="display: none; font-size: 12.5px; color: #3F3F46; background: #FFFFFF; border: 1px dashed #D4CFC5; border-radius: 4px; padding: 6px 10px;"></div>
         </div>
         <script>
-          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          const ParentWin = (() => {
+            try {
+              if (window.parent && window.parent.document) return window.parent;
+            } catch (e) {}
+            return window;
+          })();
+
+          const SpeechRec =
+            ParentWin.SpeechRecognition ||
+            ParentWin.webkitSpeechRecognition ||
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition;
+
           const micBtn = document.getElementById("micBtn");
           const statusEl = document.getElementById("status");
+          const livePreview = document.getElementById("livePreview");
           let rec = null;
           let listening = false;
           let baseText = "";
@@ -408,7 +424,7 @@ def render_voice_input() -> None:
 
           function getReviewTextarea() {
             try {
-              const doc = window.parent.document;
+              const doc = ParentWin.document;
               return (
                 doc.querySelector('textarea[aria-label="MOVIE REVIEW"]') ||
                 doc.querySelector("textarea")
@@ -421,15 +437,17 @@ def render_voice_input() -> None:
           function writeToTextarea(text, commit) {
             const ta = getReviewTextarea();
             if (!ta) return false;
-            const setter = Object.getOwnPropertyDescriptor(
-              window.parent.HTMLTextAreaElement.prototype,
-              "value"
-            ).set;
+            const proto = ParentWin.HTMLTextAreaElement.prototype;
+            const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+            const prev = ta.value;
             if (commit) ta.focus();
             setter.call(ta, text);
-            ta.dispatchEvent(new window.parent.Event("input", { bubbles: true }));
+            if (ta._valueTracker) {
+              ta._valueTracker.setValue(prev);
+            }
+            ta.dispatchEvent(new ParentWin.Event("input", { bubbles: true }));
             if (commit) {
-              ta.dispatchEvent(new window.parent.Event("change", { bubbles: true }));
+              ta.dispatchEvent(new ParentWin.Event("change", { bubbles: true }));
               ta.blur();
             }
             return true;
@@ -469,13 +487,17 @@ def render_voice_input() -> None:
               }
               const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
               const combined = baseText && spoken ? baseText + " " + spoken : baseText || spoken;
-              writeToTextarea(combined, false);
-              statusEl.textContent = "Listening — transcribing into Movie Review...";
+              const wrote = writeToTextarea(combined, false);
+              livePreview.style.display = "block";
+              livePreview.textContent = spoken ? "Heard: " + spoken : "Listening...";
+              statusEl.textContent = wrote
+                ? "Listening — typing into Movie Review..."
+                : "Listening — transcript shown below";
             };
 
             rec.onerror = (e) => {
               if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-                setIdleUI("Microphone permission denied. Allow mic access in browser settings.", true);
+                setIdleUI("Microphone permission denied. Allow mic in browser address bar.", true);
               } else if (e.error === "no-speech") {
                 setIdleUI("No speech detected. Click Voice Input to try again.", false);
               } else {
@@ -501,6 +523,7 @@ def render_voice_input() -> None:
               baseText = ta ? ta.value.trim() : "";
               finalTranscript = "";
               listening = true;
+              livePreview.style.display = "none";
               micBtn.textContent = "🔴 Stop Voice";
               micBtn.style.background = "rgba(176, 48, 48, 0.08)";
               micBtn.style.borderColor = "#B03030";
@@ -524,7 +547,7 @@ def render_voice_input() -> None:
           };
         </script>
         """,
-        height=44,
+        height=78,
     )
 
 
