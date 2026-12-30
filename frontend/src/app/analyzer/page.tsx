@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { AlertCircle, ArrowRight } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, ArrowRight, Mic } from "lucide-react";
 import { ResultPanel } from "@/components/analyzer/ResultPanel";
 import { useReviews } from "@/context/ReviewContext";
 import { EXAMPLE_REVIEWS } from "@/data/mockReviews";
@@ -9,6 +9,50 @@ import { useSentiment } from "@/hooks/useSentiment";
 import { cn } from "@/lib/utils";
 
 const MAX_CHARS = 2500;
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultLike;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
 
 export default function AnalyzerPage() {
   const { addReview, preferences } = useReviews();
@@ -18,6 +62,103 @@ export default function AnalyzerPage() {
   const [reviewText, setReviewText] = useState("");
   const [savedToHistory, setSavedToHistory] = useState(false);
   const [cursor, setCursor] = useState({ x: 50, y: 40 });
+
+  // Voice input (Web Speech API)
+  const [isListening, setIsListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const baseTextRef = useRef<string>("");
+  const finalTranscriptRef = useRef<string>("");
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore cleanup errors
+      }
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  const stopListening = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    setIsListening(false);
+  }, []);
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      stopListening();
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceMessage(
+        "Voice input is not supported in this browser. Please use Chrome or Edge."
+      );
+      return;
+    }
+
+    setVoiceMessage(null);
+    if (error) setError(null);
+
+    const trimmedExisting = reviewText.trimEnd();
+    baseTextRef.current = trimmedExisting;
+    finalTranscriptRef.current = "";
+
+    try {
+      const recognition = new Ctor();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0]?.transcript ?? "";
+          if (event.results[i].isFinal) {
+            finalTranscriptRef.current += piece;
+          } else {
+            interim += piece;
+          }
+        }
+        const spoken = `${finalTranscriptRef.current}${interim}`.trim();
+        const combined = baseTextRef.current
+          ? `${baseTextRef.current} ${spoken}`
+          : spoken;
+        setReviewText(combined.slice(0, MAX_CHARS));
+      };
+
+      recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setVoiceMessage("Microphone access was denied.");
+        } else if (event.error === "no-speech") {
+          setVoiceMessage("No speech detected. Try speaking closer to your mic.");
+        } else if (event.error !== "aborted") {
+          setVoiceMessage("Voice input stopped unexpectedly.");
+        }
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+      setVoiceMessage("Unable to start voice recognition.");
+    }
+  };
 
   const wordCount = useMemo(() => {
     const trimmed = reviewText.trim();
@@ -34,6 +175,8 @@ export default function AnalyzerPage() {
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
+    stopListening();
+    setVoiceMessage(null);
     setSavedToHistory(false);
     const prediction = await analyze({ movieTitle, reviewText });
     if (prediction && preferences.autoSaveToHistory) {
@@ -43,6 +186,8 @@ export default function AnalyzerPage() {
   };
 
   const handlePreset = (preset: (typeof EXAMPLE_REVIEWS)[number]) => {
+    stopListening();
+    setVoiceMessage(null);
     setMovieTitle(preset.movieTitle);
     setReviewText(preset.reviewText);
     setError(null);
@@ -50,6 +195,8 @@ export default function AnalyzerPage() {
   };
 
   const handleReset = () => {
+    stopListening();
+    setVoiceMessage(null);
     setMovieTitle("");
     setReviewText("");
     setSavedToHistory(false);
@@ -168,6 +315,10 @@ export default function AnalyzerPage() {
                   placeholder="Write or paste a film review…"
                   className="w-full resize-y border-0 border-b border-white/15 bg-white/[0.02] p-4 text-[16px] leading-[1.7] text-[#F4F4F5] placeholder:text-[#52525B] transition-colors focus:border-[#EAB54A] focus:bg-white/[0.03] focus:outline-none"
                 />
+
+                {voiceMessage && (
+                  <p className="mt-2 text-[12px] text-[#A1A1AA]">{voiceMessage}</p>
+                )}
               </div>
 
               {error && (
@@ -184,7 +335,7 @@ export default function AnalyzerPage() {
             <div className="space-y-6">
               {/* Single-row action bar */}
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
-                <div className="flex items-center gap-5">
+                <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="submit"
                     disabled={loading}
@@ -193,6 +344,36 @@ export default function AnalyzerPage() {
                     <span>{loading ? "Analyzing…" : "Analyze Review"}</span>
                     {!loading && <ArrowRight className="h-4 w-4" strokeWidth={1.75} />}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    aria-label={
+                      isListening ? "Stop voice input" : "Start voice input"
+                    }
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-2 rounded-[2px] border px-4 py-2.5 text-[14px] font-medium transition-colors duration-150",
+                      isListening
+                        ? "border-rose-400/60 bg-rose-500/10 text-rose-200 hover:bg-rose-500/15"
+                        : "border-white/[0.18] bg-white/[0.03] text-zinc-200 hover:border-[#EAB54A]/60 hover:text-white"
+                    )}
+                  >
+                    {isListening ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 animate-pulse rounded-full bg-rose-400"
+                        />
+                        <span>Listening…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-4 w-4" strokeWidth={1.75} />
+                        <span>Voice Input</span>
+                      </>
+                    )}
+                  </button>
+
                   <button
                     type="button"
                     onClick={handleReset}

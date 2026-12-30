@@ -23,8 +23,9 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
       short: "TP",
       count: data.truePositive,
       note: "Positive reviews predicted as positive.",
-      bg: "var(--cm-positive-tint)",
-      accent: "var(--cm-positive)",
+      tileClass:
+        "bg-emerald-500/[0.11] hover:bg-emerald-500/[0.18] hover:border-emerald-400/40",
+      accentClass: "text-emerald-300",
     },
     {
       id: "fn",
@@ -32,8 +33,9 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
       short: "FN",
       count: data.falseNegative,
       note: "Positive reviews predicted as negative.",
-      bg: "var(--cm-negative-tint)",
-      accent: "var(--cm-negative)",
+      tileClass:
+        "bg-rose-500/[0.08] hover:bg-rose-500/[0.15] hover:border-rose-400/35",
+      accentClass: "text-rose-300",
     },
     {
       id: "fp",
@@ -41,8 +43,9 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
       short: "FP",
       count: data.falsePositive,
       note: "Negative reviews predicted as positive.",
-      bg: "var(--cm-negative-tint)",
-      accent: "var(--cm-negative)",
+      tileClass:
+        "bg-rose-500/[0.08] hover:bg-rose-500/[0.15] hover:border-rose-400/35",
+      accentClass: "text-rose-300",
     },
     {
       id: "tn",
@@ -50,8 +53,9 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
       short: "TN",
       count: data.trueNegative,
       note: "Negative reviews predicted as negative.",
-      bg: "var(--cm-positive-tint)",
-      accent: "var(--cm-positive)",
+      tileClass:
+        "bg-emerald-500/[0.11] hover:bg-emerald-500/[0.18] hover:border-emerald-400/40",
+      accentClass: "text-emerald-300",
     },
   ];
 
@@ -59,24 +63,24 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
 
   return (
     <div className="flex h-full flex-col justify-between">
-      <div className="flex items-baseline justify-between border-b border-[var(--cm-border)] pb-3">
-        <h3 className="font-editorial text-[20px] font-medium text-[var(--cm-ink)] sm:text-[22px]">
+      <div className="flex items-baseline justify-between border-b border-white/10 pb-3.5">
+        <h2 className="font-editorial text-[22px] font-medium text-[#F5F5F5] sm:text-[24px]">
           Confusion Matrix
-        </h3>
-        <span className="tabular-nums text-[14px] text-[var(--cm-ink-secondary)]">
+        </h2>
+        <span className="tabular-nums text-[13px] text-[#8E8E93]">
           n = {total.toLocaleString()}
         </span>
       </div>
 
-      <div className="my-5 space-y-2.5">
-        <div className="grid grid-cols-[100px_1fr_1fr] gap-2.5 text-center text-[13px] font-medium text-[var(--cm-ink-secondary)]">
+      <div className="my-6 space-y-3">
+        <div className="grid grid-cols-[104px_1fr_1fr] gap-3 text-center text-[12px] font-medium text-[#8E8E93]">
           <span />
           <span>Pred. Positive</span>
           <span>Pred. Negative</span>
         </div>
 
-        <div className="grid grid-cols-[100px_1fr_1fr] items-stretch gap-2.5">
-          <div className="flex items-center justify-end pr-2 text-right text-[13px] font-medium text-[var(--cm-ink-secondary)]">
+        <div className="grid grid-cols-[104px_1fr_1fr] items-stretch gap-3">
+          <div className="flex items-center justify-end pr-2 text-right text-[12px] font-medium text-[#8E8E93]">
             Actual Positive
           </div>
           {cells.slice(0, 2).map((cell) => (
@@ -85,25 +89,23 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
               type="button"
               onMouseEnter={() => setHovered(cell.id)}
               onFocus={() => setHovered(cell.id)}
-              className="flex min-h-[112px] cursor-pointer flex-col items-center justify-center border border-[var(--cm-border)] p-4 text-center transition-colors hover:border-[#EAB54A]"
-              style={{ backgroundColor: cell.bg }}
+              className={`flex min-h-[126px] cursor-pointer flex-col items-center justify-center rounded-[4px] border border-white/[0.08] p-5 text-center backdrop-blur-md transition-all duration-200 ${cell.tileClass}`}
             >
-              <span className="text-[13px] font-medium text-[var(--cm-ink)]">
+              <span className="text-[12px] font-medium text-[#D4D4D8]">
                 {cell.label}
               </span>
               <span
-                className="mt-1.5 font-editorial tabular-nums text-[30px] font-semibold leading-none"
-                style={{ color: cell.accent }}
+                className={`mt-2 font-editorial tabular-nums text-[32px] font-medium leading-none sm:text-[36px] ${cell.accentClass}`}
               >
                 {cell.count.toLocaleString()}
               </span>
-              <span className="mt-1 tabular-nums text-[13px] text-[var(--cm-ink-secondary)]">
+              <span className="mt-1.5 tabular-nums text-[12px] text-[#A1A1AA]">
                 {((cell.count / total) * 100).toFixed(1)}%
               </span>
             </button>
           ))}
 
-          <div className="flex items-center justify-end pr-2 text-right text-[13px] font-medium text-[var(--cm-ink-secondary)]">
+          <div className="flex items-center justify-end pr-2 text-right text-[12px] font-medium text-[#8E8E93]">
             Actual Negative
           </div>
           {cells.slice(2, 4).map((cell) => (
@@ -112,19 +114,17 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
               type="button"
               onMouseEnter={() => setHovered(cell.id)}
               onFocus={() => setHovered(cell.id)}
-              className="flex min-h-[112px] cursor-pointer flex-col items-center justify-center border border-[var(--cm-border)] p-4 text-center transition-colors hover:border-[#EAB54A]"
-              style={{ backgroundColor: cell.bg }}
+              className={`flex min-h-[126px] cursor-pointer flex-col items-center justify-center rounded-[4px] border border-white/[0.08] p-5 text-center backdrop-blur-md transition-all duration-200 ${cell.tileClass}`}
             >
-              <span className="text-[13px] font-medium text-[var(--cm-ink)]">
+              <span className="text-[12px] font-medium text-[#D4D4D8]">
                 {cell.label}
               </span>
               <span
-                className="mt-1.5 font-editorial tabular-nums text-[30px] font-semibold leading-none"
-                style={{ color: cell.accent }}
+                className={`mt-2 font-editorial tabular-nums text-[32px] font-medium leading-none sm:text-[36px] ${cell.accentClass}`}
               >
                 {cell.count.toLocaleString()}
               </span>
-              <span className="mt-1 tabular-nums text-[13px] text-[var(--cm-ink-secondary)]">
+              <span className="mt-1.5 tabular-nums text-[12px] text-[#A1A1AA]">
                 {((cell.count / total) * 100).toFixed(1)}%
               </span>
             </button>
@@ -132,8 +132,8 @@ export function ConfusionMatrix({ data }: ConfusionMatrixProps) {
         </div>
       </div>
 
-      <div className="border-t border-[var(--cm-border)] pt-3.5 text-[14px] text-[var(--cm-ink-secondary)]">
-        <span className="mr-1.5 font-medium text-[var(--cm-ink)]">
+      <div className="border-t border-white/10 pt-3.5 text-[13px] text-[#A1A1AA]">
+        <span className="mr-1.5 font-medium text-[#F5F5F5]">
           {activeCell.short} ({activeCell.count.toLocaleString()}):
         </span>
         {activeCell.note}

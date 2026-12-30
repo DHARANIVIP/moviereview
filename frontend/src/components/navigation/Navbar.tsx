@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/", label: "Overview" },
   { href: "/analyzer", label: "Analyze" },
-  { href: "/bulk-analysis", label: "Bulk Analysis" },
   { href: "/history", label: "Review History" },
   { href: "/model-insights", label: "Model Insights" },
 ];
