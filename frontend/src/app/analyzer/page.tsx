@@ -278,7 +278,7 @@ export default function AnalyzerPage() {
                   onChange={(e) => setMovieTitle(e.target.value)}
                   placeholder="In the Mood for Love"
                   maxLength={120}
-                  className="mt-2 w-full border-0 border-b border-white/15 bg-transparent px-0 py-2.5 font-editorial text-[24px] text-[#F5F5F5] placeholder:text-[#52525B] transition-colors focus:border-[#EAB54A] focus:outline-none sm:text-[26px]"
+                  className="mt-2 w-full border-0 border-b border-white/15 bg-transparent px-0 py-2.5 font-editorial text-[24px] text-[#F5F5F5] placeholder:text-[#52525B] outline-none transition-colors focus:border-white/40 focus:outline-none focus:ring-0 focus-visible:outline-none sm:text-[26px]"
                 />
               </div>
 
@@ -313,7 +313,7 @@ export default function AnalyzerPage() {
                   }}
                   rows={8}
                   placeholder="Write or paste a film review…"
-                  className="w-full resize-y border-0 border-b border-white/15 bg-white/[0.02] p-4 text-[16px] leading-[1.7] text-[#F4F4F5] placeholder:text-[#52525B] transition-colors focus:border-[#EAB54A] focus:bg-white/[0.03] focus:outline-none"
+                  className="w-full resize-y border-0 border-b border-white/15 bg-white/[0.02] p-4 text-[16px] leading-[1.7] text-[#F4F4F5] placeholder:text-[#52525B] outline-none transition-colors focus:border-white/40 focus:bg-white/[0.03] focus:outline-none focus:ring-0 focus-visible:outline-none"
                 />
 
                 {voiceMessage && (
