@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
-import sys
-import tempfile
 import time
-import types
-import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, List, Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -277,126 +272,6 @@ def get_metrics(request: Request) -> dict[str, Any]:
             detail="Model metrics not ready yet. Run backend/train_model.py first.",
         )
     return request.app.state.metrics
-
-
-def _get_whisper_model(app_state: Any) -> Any:
-    """Lazy-load offline faster-whisper model once on first transcription request."""
-    model = getattr(app_state, "whisper_model", None)
-    if model is not None:
-        return model
-    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-    try:
-        try:
-            import av  # noqa: F401
-        except Exception:
-            if "av" not in sys.modules:
-                sys.modules["av"] = types.ModuleType("av")
-        from faster_whisper import WhisperModel
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Offline speech-to-text unavailable ({exc}). Press Win + H inside the box.",
-        ) from exc
-
-    preferred = os.getenv("WHISPER_MODEL", "medium")
-    candidates = [preferred] + ([m for m in ("small", "tiny.en") if m != preferred])
-    for name in candidates:
-        try:
-            model = WhisperModel(name, device="cpu", compute_type="int8", local_files_only=True)
-            app_state.whisper_model = model
-            return model
-        except Exception:
-            continue
-
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail=f"Whisper model '{preferred}' not cached locally yet. Run the one-time download command, or press Win + H inside the box.",
-    )
-
-
-def _decode_wav_to_float32_16k(raw: bytes) -> np.ndarray:
-    """Decode PCM 16-bit WAV bytes to 16kHz mono float32 numpy array without av/ffmpeg."""
-    with wave.open(io.BytesIO(raw), "rb") as wf:
-        channels = wf.getnchannels()
-        sampwidth = wf.getsampwidth()
-        framerate = wf.getframerate()
-        frames = wf.readframes(wf.getnframes())
-    if sampwidth != 2:
-        raise ValueError("Expected 16-bit PCM WAV audio.")
-    samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
-    if channels > 1:
-        samples = samples.reshape(-1, channels).mean(axis=1)
-    if framerate != 16000 and len(samples) > 0:
-        duration = len(samples) / float(framerate)
-        target_len = max(1, int(round(duration * 16000)))
-        samples = np.interp(
-            np.linspace(0, len(samples) - 1, target_len),
-            np.arange(len(samples)),
-            samples,
-        ).astype(np.float32)
-    return samples
-
-
-@app.post("/transcribe", tags=["inference"])
-async def transcribe_audio(
-    request: Request,
-    audio: UploadFile = File(...),
-    language: str = Form("ta"),
-    task: str = Form("translate"),
-) -> dict[str, Any]:
-    """Transcribe or translate uploaded browser audio offline using faster-whisper."""
-    raw = await audio.read()
-    if not raw:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded audio file is empty.",
-        )
-
-    safe_lang = language if language in {"ta", "en", "auto"} else "ta"
-    safe_task = task if task in {"translate", "transcribe"} else "translate"
-    lang_arg = None if safe_lang == "auto" else safe_lang
-
-    model = _get_whisper_model(request.app.state)
-    start = time.perf_counter()
-
-    if raw[:4] == b"RIFF":
-        audio_input: Any = _decode_wav_to_float32_16k(raw)
-        segments, _ = model.transcribe(
-            audio_input,
-            language=lang_arg,
-            task=safe_task,
-            beam_size=5,
-            vad_filter=False,
-        )
-        text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
-    else:
-        suffix = Path(audio.filename or "recording.webm").suffix or ".webm"
-        tmp_path: str | None = None
-        try:
-            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-                tmp.write(raw)
-                tmp_path = tmp.name
-            segments, _ = model.transcribe(
-                tmp_path,
-                language=lang_arg,
-                task=safe_task,
-                beam_size=5,
-                vad_filter=False,
-            )
-            text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
-        finally:
-            if tmp_path and Path(tmp_path).exists():
-                try:
-                    Path(tmp_path).unlink()
-                except OSError:
-                    pass
-
-    return {
-        "text": text,
-        "language": safe_lang,
-        "task": safe_task,
-        "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
-    }
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])
