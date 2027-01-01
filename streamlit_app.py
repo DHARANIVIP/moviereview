@@ -155,16 +155,40 @@ def inject_styles() -> None:
             letter-spacing: -0.015em;
           }
 
-          /* Editorial Tabs Navbar */
+          /* Editorial Header + Right-Aligned Tabs */
+          div[data-testid="stTabs"] [data-baseweb="tab-list"] {
+            display: flex !important;
+            justify-content: flex-end !important;
+            gap: 24px !important;
+            border-bottom: 1px solid #E4E0D7 !important;
+            padding-left: 180px !important;
+            padding-bottom: 0 !important;
+          }
+          div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background-color: #D99B26 !important;
+          }
           div[data-testid="stTabs"] button[role="tab"] {
-            font-size: 0.96rem !important;
+            font-size: 0.95rem !important;
             font-weight: 500 !important;
             color: #52525B !important;
-            padding: 0.5rem 0.9rem !important;
+            padding: 0.55rem 0.25rem !important;
+            background: transparent !important;
           }
           div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
             color: #18181B !important;
             font-weight: 600 !important;
+          }
+          .cm-brand-float {
+            font-family: Georgia, "Playfair Display", serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #18181B;
+            letter-spacing: -0.02em;
+            line-height: 2.5rem;
+            margin-bottom: -2.5rem;
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
           }
 
           /* Overview Cinema Hero */
@@ -350,7 +374,10 @@ def render_overview(metrics: dict[str, Any]) -> None:
         <div class="cm-hero" style="{bg_css}">
           <h1>Every Review Tells a Story.</h1>
           <p>Discover audience sentiment through movie reviews powered by TF-IDF &amp; Calibrated Logistic Regression.</p>
-          <p style="margin-top:1rem;font-size:0.95rem;color:#EAB54A;font-weight:600;">Select the <em>Analyze</em> tab above to test a movie review →</p>
+          <div style="display:flex;gap:12px;margin-top:24px;flex-wrap:wrap;">
+            <span style="display:inline-flex;align-items:center;padding:10px 18px;border-radius:4px;background:#EAB54A;border:1px solid #D99B26;color:#151719;font-weight:600;font-size:0.94rem;">Analyze Review →</span>
+            <span style="display:inline-flex;align-items:center;padding:10px 18px;border-radius:4px;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.35);color:#F5F5F5;font-weight:600;font-size:0.94rem;">Model Insights →</span>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -409,6 +436,13 @@ def render_analyze(
     col_left, col_right = st.columns([1.25, 1], gap="large")
 
     with col_left:
+        movie_title = st.text_input(
+            "MOVIE NAME",
+            key="movie_title",
+            placeholder="In the Mood for Love",
+            max_chars=120,
+        )
+
         v_col1, v_col2 = st.columns([2, 1], vertical_alignment="bottom")
         audio_val = v_col1.audio_input("🎙️ Voice Input (Record & Transcribe)")
         lang_choice = v_col2.selectbox(
@@ -434,18 +468,12 @@ def render_analyze(
                 except Exception as exc:
                     st.error(f"Voice transcription error: {exc}")
 
-        movie_title = st.text_input(
-            "MOVIE NAME",
-            key="movie_title",
-            placeholder="In the Mood for Love",
-            max_chars=120,
-        )
         review_text = st.text_area(
             "MOVIE REVIEW",
             key="review_text",
             height=220,
             max_chars=10000,
-            placeholder="Write, paste, or record Voice Input above for a film review...",
+            placeholder="Write, paste, or use Voice Input for a film review...",
         )
 
         words = len(review_text.strip().split()) if review_text.strip() else 0
@@ -660,10 +688,7 @@ def main() -> None:
     inject_styles()
     sentiment_pipeline, features, feature_names, coefs, metrics = load_artifacts()
 
-    st.markdown(
-        '<div style="font-family:Georgia,serif;font-size:1.55rem;font-weight:700;color:#18181B;margin-bottom:0.35rem;">🎬 CineMood</div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown('<div class="cm-brand-float">🎬 CineMood</div>', unsafe_allow_html=True)
 
     tab_overview, tab_analyze, tab_history, tab_insights = st.tabs(PAGES)
     with tab_overview:
