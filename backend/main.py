@@ -284,6 +284,7 @@ def _get_whisper_model(app_state: Any) -> Any:
     model = getattr(app_state, "whisper_model", None)
     if model is not None:
         return model
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     try:
         try:
             import av  # noqa: F401
@@ -297,25 +298,20 @@ def _get_whisper_model(app_state: Any) -> Any:
             detail=f"Offline speech-to-text unavailable ({exc}). Press Win + H inside the box.",
         ) from exc
 
-    model_name = os.getenv("WHISPER_MODEL", "medium")
-    try:
-        model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    except Exception:
-        if model_name != "small":
-            try:
-                model = WhisperModel("small", device="cpu", compute_type="int8")
-            except Exception as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Whisper model ('medium' or 'small') not downloaded yet. Run the download command in PowerShell, or press Win + H inside the box.",
-                ) from exc
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Whisper model 'small' not downloaded yet. Run the download command in PowerShell, or press Win + H inside the box.",
-            )
-    app_state.whisper_model = model
-    return model
+    preferred = os.getenv("WHISPER_MODEL", "medium")
+    candidates = [preferred] + ([m for m in ("small", "tiny.en") if m != preferred])
+    for name in candidates:
+        try:
+            model = WhisperModel(name, device="cpu", compute_type="int8", local_files_only=True)
+            app_state.whisper_model = model
+            return model
+        except Exception:
+            continue
+
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=f"Whisper model '{preferred}' not cached locally yet. Run the one-time download command, or press Win + H inside the box.",
+    )
 
 
 def _decode_wav_to_float32_16k(raw: bytes) -> np.ndarray:
