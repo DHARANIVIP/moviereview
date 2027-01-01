@@ -39,6 +39,10 @@
     <div class="cm-actions-row">
       <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">Analyze Review →</button>
       <button id="voiceBtn" type="button" class="cm-btn">🎙️ Voice Input</button>
+      <select id="voiceLang" class="cm-select" style="width: auto; padding: 9px 12px; font-size: 0.88rem;" aria-label="Voice language">
+        <option value="ta|translate" selected>Tamil → English</option>
+        <option value="en|transcribe">English</option>
+      </select>
       <button id="clearBtn" type="button" class="cm-btn">Clear</button>
     </div>
 
@@ -342,8 +346,11 @@
           voiceStatus.textContent = "Transcribing speech locally in Python...";
 
           try {
+            const voiceLangVal = (document.getElementById("voiceLang")?.value || "ta|translate").split("|");
             const formData = new FormData();
             formData.append("audio", wavBlob, "voice.wav");
+            formData.append("language", voiceLangVal[0] || "ta");
+            formData.append("task", voiceLangVal[1] || "translate");
             const resp = await fetch("/transcribe", { method: "POST", body: formData });
             const data = await resp.json();
             if (!resp.ok) {

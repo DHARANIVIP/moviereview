@@ -16,7 +16,7 @@ from typing import Any, AsyncIterator, List, Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, status
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -297,7 +297,7 @@ def _get_whisper_model(app_state: Any) -> Any:
             detail=f"Offline speech-to-text unavailable ({exc}). Press Win + H inside the box.",
         ) from exc
 
-    model_name = os.getenv("WHISPER_MODEL", "tiny.en")
+    model_name = os.getenv("WHISPER_MODEL", "small")
     try:
         model = WhisperModel(model_name, device="cpu", compute_type="int8")
     except Exception as exc:
@@ -336,8 +336,10 @@ def _decode_wav_to_float32_16k(raw: bytes) -> np.ndarray:
 async def transcribe_audio(
     request: Request,
     audio: UploadFile = File(...),
+    language: str = Form("ta"),
+    task: str = Form("translate"),
 ) -> dict[str, Any]:
-    """Transcribe uploaded browser audio offline using faster-whisper."""
+    """Transcribe or translate uploaded browser audio offline using faster-whisper."""
     raw = await audio.read()
     if not raw:
         raise HTTPException(
@@ -345,12 +347,22 @@ async def transcribe_audio(
             detail="Uploaded audio file is empty.",
         )
 
+    safe_lang = language if language in {"ta", "en", "auto"} else "ta"
+    safe_task = task if task in {"translate", "transcribe"} else "translate"
+    lang_arg = None if safe_lang == "auto" else safe_lang
+
     model = _get_whisper_model(request.app.state)
     start = time.perf_counter()
 
     if raw[:4] == b"RIFF":
         audio_input: Any = _decode_wav_to_float32_16k(raw)
-        segments, _ = model.transcribe(audio_input, beam_size=1, vad_filter=True)
+        segments, _ = model.transcribe(
+            audio_input,
+            language=lang_arg,
+            task=safe_task,
+            beam_size=5,
+            vad_filter=True,
+        )
         text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
     else:
         suffix = Path(audio.filename or "recording.webm").suffix or ".webm"
@@ -359,7 +371,13 @@ async def transcribe_audio(
             with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
                 tmp.write(raw)
                 tmp_path = tmp.name
-            segments, _ = model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+            segments, _ = model.transcribe(
+                tmp_path,
+                language=lang_arg,
+                task=safe_task,
+                beam_size=5,
+                vad_filter=True,
+            )
             text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
         finally:
             if tmp_path and Path(tmp_path).exists():
@@ -370,6 +388,8 @@ async def transcribe_audio(
 
     return {
         "text": text,
+        "language": safe_lang,
+        "task": safe_task,
         "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
     }
 
