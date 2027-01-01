@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}CineMood — Review Analyzer{% endblock %}
+
+{% block content %}
+<h2 style="font-size: 2rem; margin-bottom: 4px;">Review Analyzer</h2>
+<p style="color: var(--text-muted); margin-top: 0; margin-bottom: 24px;">
+  Paste or dictate a movie review below to predict its sentiment mood and key contributing words.
+</p>
+
+<div class="cm-split">
+  <div>
+    <div class="cm-field">
+      <div class="cm-label-row">
+        <label for="movieTitle" class="cm-eyebrow">Movie Name</label>
+      </div>
+      <input
+        id="movieTitle"
+        type="text"
+        class="cm-input"
+        maxlength="120"
+        placeholder="In the Mood for Love"
+      />
+    </div>
+
+    <div class="cm-field">
+      <div class="cm-label-row">
+        <label for="reviewText" class="cm-eyebrow">Movie Review</label>
+        <span id="countsLabel" style="font-size: 0.82rem; color: var(--text-eyebrow);">0 words · 0 / 10,000</span>
+      </div>
+      <textarea
+        id="reviewText"
+        class="cm-textarea"
+        maxlength="10000"
+        placeholder="Write, paste, or use Voice Input for a film review..."
+      ></textarea>
+      <div id="voiceStatus" class="cm-voice-status"></div>
+    </div>
+
+    <div class="cm-actions-row">
+      <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">Analyze Review →</button>
+      <button id="voiceBtn" type="button" class="cm-btn">🎙️ Voice Input</button>
+      <button id="clearBtn" type="button" class="cm-btn">Clear</button>
+    </div>
+
+    <div id="errorBox" class="cm-error" style="display: none;"></div>
+
+    <div class="cm-samples">
+      <span class="cm-eyebrow">Samples:</span>
+      <button type="button" class="cm-btn cm-btn-sm sample-btn"
+        data-title="In the Mood for Love"
+        data-body="Every corridor frame breathes with aching elegance. Wong Kar-wai transforms unspoken longing into pure visual poetry, carried by hypnotic cinematography and two unforgettable performances.">
+        In the Mood for Love
+      </button>
+      <button type="button" class="cm-btn cm-btn-sm sample-btn"
+        data-title="Rebel Moon"
+        data-body="Beneath all the glossy slow-motion spectacle lies a hollow, derivative script devoid of soul. The pacing drags mercilessly and the dialogue rings flat and uninspired.">
+        Rebel Moon
+      </button>
+      <button type="button" class="cm-btn cm-btn-sm sample-btn"
+        data-title="Aftersun"
+        data-body="Charlotte Wells captures the fragile ache of childhood memory with astonishing tenderness. Subtle, devastating, and brilliantly edited.">
+        Aftersun
+      </button>
+    </div>
+  </div>
+
+  <div>
+    <div class="cm-card" id="verdictIdle">
+      <div class="cm-eyebrow">Verdict</div>
+      <h3 style="margin: 10px 0 6px 0; color: var(--text-eyebrow);">Awaiting review</h3>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+        Enter a film review on the left or pick a sample below the editor to reveal its sentiment verdict.
+      </p>
+    </div>
+
+    <div class="cm-card" id="verdictResult" style="display: none;">
+      <div class="cm-eyebrow" id="verdictMovie">VERDICT</div>
+      <div id="verdictLabel" class="cm-verdict-pos">Positive · 95.00%</div>
+      <div class="cm-bar-track">
+        <div id="verdictBar" class="cm-bar-fill" style="width: 50%;"></div>
+      </div>
+      <div id="verdictMeta" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;"></div>
+      <div class="cm-eyebrow">Key Contributing Words</div>
+      <div id="contributorsWrap" class="cm-chips"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const movieInput = document.getElementById("movieTitle");
+    const reviewInput = document.getElementById("reviewText");
+    const countsLabel = document.getElementById("countsLabel");
+    const voiceBtn = document.getElementById("voiceBtn");
+    const voiceStatus = document.getElementById("voiceStatus");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const errorBox = document.getElementById("errorBox");
+    const verdictIdle = document.getElementById("verdictIdle");
+    const verdictResult = document.getElementById("verdictResult");
+
+    function updateCounts() {
+      const text = reviewInput.value;
+      const trimmed = text.trim();
+      const words = trimmed ? trimmed.split(/\s+/).length : 0;
+      countsLabel.textContent = `${words} words · ${text.length} / 10,000`;
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    function hideError() {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+
+    function renderVerdict(movieTitle, data) {
+      verdictIdle.style.display = "none";
+      verdictResult.style.display = "block";
+
+      document.getElementById("verdictMovie").textContent = `VERDICT · ${movieTitle}`;
+      const labelEl = document.getElementById("verdictLabel");
+      const isPos = data.sentiment === "POSITIVE";
+      labelEl.className = isPos ? "cm-verdict-pos" : "cm-verdict-neg";
+      labelEl.textContent = `${isPos ? "Positive" : "Negative"} · ${Number(data.confidence).toFixed(2)}%`;
+
+      const posProb = Number(data.positive_probability);
+      const negProb = Number(100 - posProb);
+      const bar = document.getElementById("verdictBar");
+      bar.style.width = `${posProb}%`;
+      bar.style.background = isPos ? "var(--pos)" : "var(--neg)";
+
+      document.getElementById("verdictMeta").innerHTML =
+        `Positive: <strong>${posProb.toFixed(2)}%</strong> · Negative: <strong>${negProb.toFixed(2)}%</strong> · Latency: <strong>${Number(data.latency_ms).toFixed(2)} ms</strong>`;
+
+      const wrap = document.getElementById("contributorsWrap");
+      wrap.innerHTML = "";
+      if (!data.top_contributors || data.top_contributors.length === 0) {
+        wrap.innerHTML = '<span style="font-size:0.85rem;color:var(--text-muted);">No standout keywords detected.</span>';
+        return;
+      }
+      for (const item of data.top_contributors) {
+        const span = document.createElement("span");
+        span.className = item.weight >= 0 ? "cm-chip-pos" : "cm-chip-neg";
+        const sign = item.weight > 0 ? "+" : "";
+        span.textContent = `${item.token} (${sign}${Number(item.weight).toFixed(2)})`;
+        wrap.appendChild(span);
+      }
+    }
+
+    reviewInput.addEventListener("input", updateCounts);
+
+    document.querySelectorAll(".sample-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        movieInput.value = btn.dataset.title || "";
+        reviewInput.value = btn.dataset.body || "";
+        hideError();
+        updateCounts();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      movieInput.value = "";
+      reviewInput.value = "";
+      hideError();
+      updateCounts();
+      verdictIdle.style.display = "block";
+      verdictResult.style.display = "none";
+    });
+
+    analyzeBtn.addEventListener("click", async () => {
+      hideError();
+      const review = reviewInput.value.trim();
+      const title = movieInput.value.trim() || "Untitled Film";
+      if (!review) {
+        showError("Please enter a movie review before analyzing.");
+        return;
+      }
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analyzing...";
+      try {
+        const resp = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ review }),
+        });
+        const payload = await resp.json();
+        if (!resp.ok) {
+          throw new Error(payload.detail || "Prediction failed.");
+        }
+        renderVerdict(title, payload);
+        window.CineMood.addHistoryItem({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          dateLabel: new Date().toLocaleString([], {
+            month: "short",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          movieTitle: title,
+          review,
+          sentiment: payload.sentiment,
+          confidence: Number(payload.confidence).toFixed(1),
+          latencyMs: Number(payload.latency_ms).toFixed(2),
+        });
+      } catch (err) {
+        showError(err.message || "Could not analyze review.");
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze Review →";
+      }
+    });
+
+    // Native top-level Web Speech API (no iframe sandbox)
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null;
+    let listening = false;
+    let baseText = "";
+    let finalTranscript = "";
+
+    function setVoiceIdle(msg, isError) {
+      listening = false;
+      voiceBtn.textContent = "🎙️ Voice Input";
+      voiceBtn.classList.remove("cm-btn-listening");
+      voiceStatus.textContent = msg || "";
+      voiceStatus.style.color = isError ? "var(--neg)" : "var(--text-muted)";
+    }
+
+    if (!SpeechRec) {
+      voiceBtn.disabled = true;
+      voiceStatus.textContent = "Speech Recognition not supported in this browser (use Chrome/Edge or Win + H).";
+    } else {
+      rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = "en-US";
+
+      rec.onspeechstart = () => {
+        voiceStatus.textContent = "Speech detected — transcribing...";
+      };
+
+      rec.onresult = (e) => {
+        let interim = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const piece = e.results[i][0].transcript;
+          if (e.results[i].isFinal) {
+            finalTranscript += (finalTranscript ? " " : "") + piece.trim();
+          } else {
+            interim += piece;
+          }
+        }
+        const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
+        reviewInput.value = baseText && spoken ? `${baseText} ${spoken}` : (baseText || spoken);
+        updateCounts();
+        voiceStatus.textContent = "Listening — speaking into Movie Review...";
+      };
+
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+          setVoiceIdle("Microphone permission denied. Allow microphone access in your browser.", true);
+        } else if (e.error === "network") {
+          setVoiceIdle("Browser speech service blocked/offline. Click inside Movie Review and press Win + H.", true);
+        } else {
+          setVoiceIdle(`Voice error: ${e.error}`, true);
+        }
+      };
+
+      rec.onend = () => {
+        if (listening) {
+          setVoiceIdle("Voice input stopped.", false);
+        }
+      };
+
+      voiceBtn.addEventListener("click", () => {
+        if (!listening) {
+          baseText = reviewInput.value.trim();
+          finalTranscript = "";
+          listening = true;
+          voiceBtn.textContent = "🔴 Listening...";
+          voiceBtn.classList.add("cm-btn-listening");
+          voiceStatus.textContent = "Listening — speak now...";
+          voiceStatus.style.color = "var(--neg)";
+          try {
+            rec.start();
+          } catch (err) {
+            setVoiceIdle(`Could not start microphone: ${err.message}`, true);
+          }
+        } else {
+          listening = false;
+          rec.stop();
+          setVoiceIdle("Voice input added.", false);
+        }
+      });
+    }
+
+    updateCounts();
+  })();
+</script>
+{% endblock %}

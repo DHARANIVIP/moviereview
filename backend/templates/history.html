@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}CineMood — Review History{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+  <div>
+    <h2 style="font-size: 2rem; margin-bottom: 4px;">Review History</h2>
+    <p id="historyCount" style="color: var(--text-muted); margin: 0;">Showing 0 reviews</p>
+  </div>
+  <div style="display: flex; gap: 8px;">
+    <button id="exportCsvBtn" type="button" class="cm-btn">⬇ Export CSV</button>
+    <button id="clearAllBtn" type="button" class="cm-btn">Clear History</button>
+  </div>
+</div>
+
+<div class="cm-toolbar">
+  <input id="searchInput" type="text" class="cm-input" style="max-width: 320px;" placeholder="Search movie or review..." />
+  <select id="sentimentSelect" class="cm-select" style="max-width: 170px;">
+    <option value="ALL">All Sentiments</option>
+    <option value="POSITIVE">Positive</option>
+    <option value="NEGATIVE">Negative</option>
+  </select>
+  <select id="sortSelect" class="cm-select" style="max-width: 170px;">
+    <option value="newest">Newest first</option>
+    <option value="oldest">Oldest first</option>
+  </select>
+</div>
+
+<div class="cm-table-wrap">
+  <table class="cm-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Movie Name</th>
+        <th>Movie Review</th>
+        <th>Sentiment</th>
+        <th>Confidence</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="historyBody"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const bodyEl = document.getElementById("historyBody");
+    const countEl = document.getElementById("historyCount");
+    const searchEl = document.getElementById("searchInput");
+    const filterEl = document.getElementById("sentimentSelect");
+    const sortEl = document.getElementById("sortSelect");
+
+    function getFiltered() {
+      const q = searchEl.value.trim().toLowerCase();
+      const sent = filterEl.value;
+      const sort = sortEl.value;
+
+      let items = window.CineMood.loadHistory();
+      if (sent !== "ALL") items = items.filter((i) => i.sentiment === sent);
+      if (q) {
+        items = items.filter(
+          (i) =>
+            (i.movieTitle || "").toLowerCase().includes(q) ||
+            (i.review || "").toLowerCase().includes(q)
+        );
+      }
+      if (sort === "oldest") items = [...items].reverse();
+      return items;
+    }
+
+    function render() {
+      const items = getFiltered();
+      const total = window.CineMood.loadHistory().length;
+      countEl.textContent = `Showing ${items.length} of ${total} reviews`;
+
+      if (items.length === 0) {
+        bodyEl.innerHTML =
+          '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:28px;">No matching reviews yet. Visit <a href="/analyzer">Analyze</a> to classify a review.</td></tr>';
+        return;
+      }
+
+      const esc = window.CineMood.escapeHtml;
+      bodyEl.innerHTML = items
+        .map((item) => {
+          const isPos = item.sentiment === "POSITIVE";
+          const snippet = item.review.length > 110 ? `${item.review.slice(0, 110)}…` : item.review;
+          return `
+            <tr>
+              <td style="white-space:nowrap;color:var(--text-muted);">${esc(item.dateLabel)}</td>
+              <td style="font-weight:600;">${esc(item.movieTitle)}</td>
+              <td>${esc(snippet)}</td>
+              <td><span class="${isPos ? "cm-dot-pos" : "cm-dot-neg"}">● ${isPos ? "Positive" : "Negative"}</span></td>
+              <td style="font-weight:600;">${esc(item.confidence)}%</td>
+              <td><button type="button" class="cm-btn cm-btn-sm del-btn" data-id="${esc(item.id)}">Delete</button></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      bodyEl.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.CineMood.removeHistoryItem(btn.dataset.id);
+          render();
+        });
+      });
+    }
+
+    searchEl.addEventListener("input", render);
+    filterEl.addEventListener("change", render);
+    sortEl.addEventListener("change", render);
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      window.CineMood.exportCsv(getFiltered());
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      window.CineMood.clearHistory();
+      render();
+    });
+
+    render();
+  })();
+</script>
+{% endblock %}

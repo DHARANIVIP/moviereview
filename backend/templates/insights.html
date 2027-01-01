@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}CineMood — Model Insights{% endblock %}
+
+{% block content %}
+<h2 style="font-size: 2rem; margin-bottom: 4px;">Model Insights</h2>
+<p style="color: var(--text-muted); margin-top: 0; margin-bottom: 24px;">
+  Evaluation metrics for the supervised Q10 TF-IDF + Calibrated Logistic Regression classifier.
+</p>
+
+{% if not metrics %}
+  <div class="cm-card">
+    <strong>Model metrics unavailable.</strong> Run <code>backend/train_model.py</code> to generate <code>backend/model/metrics.json</code>.
+  </div>
+{% else %}
+  {% set tm = metrics.get("test_metrics", {}) %}
+  <div class="cm-kpi-grid" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+    <div class="cm-kpi">
+      <div class="cm-eyebrow">Accuracy</div>
+      <div class="cm-kpi-val" style="font-size:1.7rem;">{{ "%.2f%%"|format(tm.get("accuracy", 0) * 100) }}</div>
+    </div>
+    <div class="cm-kpi">
+      <div class="cm-eyebrow">Precision</div>
+      <div class="cm-kpi-val" style="font-size:1.7rem;">{{ "%.2f%%"|format(tm.get("precision", 0) * 100) }}</div>
+    </div>
+    <div class="cm-kpi">
+      <div class="cm-eyebrow">Recall</div>
+      <div class="cm-kpi-val" style="font-size:1.7rem;">{{ "%.2f%%"|format(tm.get("recall", 0) * 100) }}</div>
+    </div>
+    <div class="cm-kpi">
+      <div class="cm-eyebrow">F1 Score</div>
+      <div class="cm-kpi-val" style="font-size:1.7rem;">{{ "%.2f%%"|format(tm.get("f1_score", 0) * 100) }}</div>
+    </div>
+    <div class="cm-kpi">
+      <div class="cm-eyebrow">ROC-AUC</div>
+      <div class="cm-kpi-val" style="font-size:1.7rem;">{{ "%.4f"|format(tm.get("roc_auc", 0)) }}</div>
+    </div>
+  </div>
+
+  <div class="cm-card" style="margin-top: 20px;">
+    <div class="cm-eyebrow">Training &amp; Dataset Summary</div>
+    <p style="margin: 8px 0 0 0; font-size: 0.95rem; color: var(--text-main);">
+      <strong>Algorithm:</strong> {{ metrics.get("algorithm", "LogisticRegression") }} &nbsp;·&nbsp;
+      <strong>Dataset:</strong> {{ metrics.get("datasets_used", ["imdb"])|join(", ")|upper }} &nbsp;·&nbsp;
+      <strong>Train / Test:</strong> {{ "{:,}".format(metrics.get("train_size", 0)) }} / {{ "{:,}".format(metrics.get("test_size", 0)) }} &nbsp;·&nbsp;
+      <strong>CV ROC-AUC:</strong> {{ "%.4f"|format(metrics.get("cv_roc_auc", 0)) }} &nbsp;·&nbsp;
+      <strong>C:</strong> {{ metrics.get("best_params", {}).get("C", "—") }}
+    </p>
+  </div>
+
+  <div class="cm-two-col">
+    {% set cm = metrics.get("confusion_matrix", {}) %}
+    <div class="cm-table-wrap">
+      <table class="cm-table">
+        <thead>
+          <tr><th colspan="3">Confusion Matrix (Held-Out Test Split)</th></tr>
+          <tr><th>Actual \ Predicted</th><th>Pred Negative</th><th>Pred Positive</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Negative</strong></td>
+            <td>{{ cm.get("tn", 0) }}</td>
+            <td>{{ cm.get("fp", 0) }}</td>
+          </tr>
+          <tr>
+            <td><strong>Positive</strong></td>
+            <td>{{ cm.get("fn", 0) }}</td>
+            <td>{{ cm.get("tp", 0) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% set per_cls = metrics.get("per_class", {}) %}
+    <div class="cm-table-wrap">
+      <table class="cm-table">
+        <thead>
+          <tr><th colspan="5">Per-Class Performance</th></tr>
+          <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>
+        </thead>
+        <tbody>
+          {% for label, vals in per_cls.items() %}
+          <tr>
+            <td><strong>{{ label }}</strong></td>
+            <td>{{ "%.2f%%"|format(vals.get("precision", 0) * 100) }}</td>
+            <td>{{ "%.2f%%"|format(vals.get("recall", 0) * 100) }}</td>
+            <td>{{ "%.2f%%"|format(vals.get("f1_score", 0) * 100) }}</td>
+            <td>{{ vals.get("support", 0) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% set top_feats = metrics.get("top_features", []) %}
+  {% if top_feats %}
+  <div class="cm-two-col">
+    <div class="cm-card">
+      <div class="cm-eyebrow">Strongest Positive Indicators</div>
+      <div class="cm-chips">
+        {% for f in top_feats if f.weight >= 0 %}
+          <span class="cm-chip-pos">{{ f.token }} (+{{ "%.2f"|format(f.weight) }})</span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="cm-card">
+      <div class="cm-eyebrow">Strongest Negative Indicators</div>
+      <div class="cm-chips">
+        {% for f in top_feats if f.weight < 0 %}
+          <span class="cm-chip-neg">{{ f.token }} ({{ "%.2f"|format(f.weight) }})</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -13,6 +13,9 @@ import joblib
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 if __package__:
@@ -21,6 +24,9 @@ else:
     from text_utils import normalize_text
 
 DEFAULT_MODEL_DIR = str(Path(__file__).resolve().parent / "model")
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+TEMPLATES_DIR = BASE_DIR / "templates"
 TOP_K_CONTRIBUTORS = 6
 
 
@@ -195,6 +201,55 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Inference-Ms"],
 )
+
+if STATIC_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def page_overview(request: Request) -> HTMLResponse:
+    metrics = getattr(request.app.state, "metrics", None) or {}
+    tm = metrics.get("test_metrics", {})
+    acc_pct = tm.get("accuracy") * 100.0 if isinstance(tm.get("accuracy"), (int, float)) else None
+    test_size = f"{metrics['test_size']:,}" if isinstance(metrics.get("test_size"), int) else None
+    return templates.TemplateResponse(
+        request=request,
+        name="overview.html",
+        context={
+            "active_page": "overview",
+            "accuracy_pct": acc_pct,
+            "test_size": test_size,
+        },
+    )
+
+
+@app.get("/analyzer", response_class=HTMLResponse, include_in_schema=False)
+def page_analyzer(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="analyzer.html",
+        context={"active_page": "analyzer"},
+    )
+
+
+@app.get("/history", response_class=HTMLResponse, include_in_schema=False)
+def page_history(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="history.html",
+        context={"active_page": "history"},
+    )
+
+
+@app.get("/insights", response_class=HTMLResponse, include_in_schema=False)
+def page_insights(request: Request) -> HTMLResponse:
+    metrics = getattr(request.app.state, "metrics", None)
+    return templates.TemplateResponse(
+        request=request,
+        name="insights.html",
+        context={"active_page": "insights", "metrics": metrics},
+    )
 
 
 @app.get("/health", tags=["system"])

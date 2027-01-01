@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}CineMood — Overview{% endblock %}
+
+{% block content %}
+<section
+  class="cm-hero"
+  style="background-image: linear-gradient(90deg, rgba(10,11,13,0.92) 0%, rgba(14,16,18,0.68) 60%, rgba(14,16,18,0.45) 100%), url('/static/images/hero-cinema.jpg');"
+>
+  <h1>Every Review Tells a Story.</h1>
+  <p>Discover audience sentiment through movie reviews powered by TF-IDF &amp; Calibrated Logistic Regression.</p>
+  <div class="cm-hero-actions">
+    <a href="/analyzer" class="cm-btn cm-btn-primary">Analyze Review →</a>
+    <a href="/insights" class="cm-btn cm-btn-ghost-dark">Model Insights →</a>
+  </div>
+</section>
+
+<section class="cm-kpi-grid" aria-label="Session and model summary">
+  <div class="cm-kpi neutral">
+    <div class="cm-eyebrow">Total Reviews</div>
+    <div class="cm-kpi-val" id="kpiTotal">0</div>
+    <div class="cm-kpi-sub" id="kpiAvgConf">0.0% avg. confidence</div>
+  </div>
+  <div class="cm-kpi pos">
+    <div class="cm-eyebrow">Positive Reviews</div>
+    <div class="cm-kpi-val" id="kpiPos" style="color: var(--pos);">0</div>
+    <div class="cm-kpi-sub" id="kpiPosRate">0.0% of total</div>
+  </div>
+  <div class="cm-kpi neg">
+    <div class="cm-eyebrow">Negative Reviews</div>
+    <div class="cm-kpi-val" id="kpiNeg" style="color: var(--neg);">0</div>
+    <div class="cm-kpi-sub" id="kpiNegRate">0.0% of total</div>
+  </div>
+  <div class="cm-kpi">
+    <div class="cm-eyebrow">Model Accuracy</div>
+    <div class="cm-kpi-val" id="kpiAcc">{{ "%.2f%%"|format(accuracy_pct) if accuracy_pct is not none else "—" }}</div>
+    <div class="cm-kpi-sub">{{ "Holdout test set (" ~ test_size ~ " reviews)" if test_size else "Awaiting model" }}</div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const items = window.CineMood.loadHistory();
+    const total = items.length;
+    const pos = items.filter((i) => i.sentiment === "POSITIVE").length;
+    const neg = items.filter((i) => i.sentiment === "NEGATIVE").length;
+    const avgConf = total ? items.reduce((s, i) => s + Number(i.confidence || 0), 0) / total : 0;
+
+    document.getElementById("kpiTotal").textContent = total.toLocaleString();
+    document.getElementById("kpiAvgConf").textContent = `${avgConf.toFixed(1)}% avg. confidence`;
+    document.getElementById("kpiPos").textContent = pos.toLocaleString();
+    document.getElementById("kpiPosRate").textContent = `${(total ? (pos / total) * 100 : 0).toFixed(1)}% of total`;
+    document.getElementById("kpiNeg").textContent = neg.toLocaleString();
+    document.getElementById("kpiNegRate").textContent = `${(total ? (neg / total) * 100 : 0).toFixed(1)}% of total`;
+  })();
+</script>
+{% endblock %}
