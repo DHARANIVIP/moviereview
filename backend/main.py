@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import time
@@ -11,8 +12,11 @@ from typing import Any, AsyncIterator, List, Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 if __package__:
@@ -21,6 +25,9 @@ else:
     from text_utils import normalize_text
 
 DEFAULT_MODEL_DIR = str(Path(__file__).resolve().parent / "model")
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+TEMPLATES_DIR = BASE_DIR / "templates"
 TOP_K_CONTRIBUTORS = 6
 
 
@@ -196,6 +203,55 @@ app.add_middleware(
     expose_headers=["X-Inference-Ms"],
 )
 
+if STATIC_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def page_overview(request: Request) -> HTMLResponse:
+    metrics = getattr(request.app.state, "metrics", None) or {}
+    tm = metrics.get("test_metrics", {})
+    acc_pct = tm.get("accuracy") * 100.0 if isinstance(tm.get("accuracy"), (int, float)) else None
+    test_size = f"{metrics['test_size']:,}" if isinstance(metrics.get("test_size"), int) else None
+    return templates.TemplateResponse(
+        request=request,
+        name="overview.html",
+        context={
+            "active_page": "overview",
+            "accuracy_pct": acc_pct,
+            "test_size": test_size,
+        },
+    )
+
+
+@app.get("/analyzer", response_class=HTMLResponse, include_in_schema=False)
+def page_analyzer(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="analyzer.html",
+        context={"active_page": "analyzer"},
+    )
+
+
+@app.get("/history", response_class=HTMLResponse, include_in_schema=False)
+def page_history(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="history.html",
+        context={"active_page": "history"},
+    )
+
+
+@app.get("/insights", response_class=HTMLResponse, include_in_schema=False)
+def page_insights(request: Request) -> HTMLResponse:
+    metrics = getattr(request.app.state, "metrics", None)
+    return templates.TemplateResponse(
+        request=request,
+        name="insights.html",
+        context={"active_page": "insights", "metrics": metrics},
+    )
+
 
 @app.get("/health", tags=["system"])
 def health(request: Request) -> dict[str, Any]:
@@ -217,6 +273,55 @@ def get_metrics(request: Request) -> dict[str, Any]:
             detail="Model metrics not ready yet. Run backend/train_model.py first.",
         )
     return request.app.state.metrics
+
+
+@app.post("/transcribe", tags=["inference"])
+async def transcribe_audio(
+    audio: UploadFile = File(...),
+    language: str = Form("en-IN"),
+) -> dict[str, Any]:
+    """Transcribe uploaded WAV audio using Python SpeechRecognition (no faster-whisper)."""
+    raw = await audio.read()
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded audio file is empty.",
+        )
+
+    try:
+        import speech_recognition as sr
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SpeechRecognition not installed. Run: pip install SpeechRecognition",
+        ) from exc
+
+    safe_lang = language if language in {"en-IN", "ta-IN", "en-US"} else "en-IN"
+    start = time.perf_counter()
+    recognizer = sr.Recognizer()
+
+    try:
+        with sr.AudioFile(io.BytesIO(raw)) as source:
+            audio_data = recognizer.record(source)
+        text = recognizer.recognize_google(audio_data, language=safe_lang)
+    except sr.UnknownValueError:
+        text = ""
+    except sr.RequestError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Speech service unreachable ({exc}). Check internet/firewall.",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not process audio: {exc}",
+        ) from exc
+
+    return {
+        "text": text.strip(),
+        "language": safe_lang,
+        "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
+    }
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])

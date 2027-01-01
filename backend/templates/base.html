@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}CineMood — Movie Review Mood{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/cinemood.css" />
+</head>
+<body>
+  <header class="cm-header">
+    <div class="cm-container cm-header-inner">
+      <a href="/" class="cm-brand">🎬 CineMood</a>
+      <nav class="cm-nav" aria-label="Main navigation">
+        <a href="/" class="{% if active_page == 'overview' %}active{% endif %}">Overview</a>
+        <a href="/analyzer" class="{% if active_page == 'analyzer' %}active{% endif %}">Analyze</a>
+        <a href="/history" class="{% if active_page == 'history' %}active{% endif %}">Review History</a>
+        <a href="/insights" class="{% if active_page == 'insights' %}active{% endif %}">Model Insights</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cm-main">
+    <div class="cm-container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="cm-footer">
+    <div class="cm-container cm-footer-inner">
+      <span>CineMood · Movie Review Sentiment Analysis · Powered by TF-IDF &amp; Logistic Regression</span>
+    </div>
+  </footer>
+
+  <script src="/static/js/cinemood.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

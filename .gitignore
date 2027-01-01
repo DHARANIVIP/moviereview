@@ -23,3 +23,4 @@ backend/data/processed/
 Thumbs.db
 .vscode/
 .cursor/
+frontend/
