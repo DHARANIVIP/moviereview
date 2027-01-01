@@ -215,14 +215,24 @@
       }
     });
 
-    // Native top-level Web Speech API (no iframe sandbox)
+    // Native top-level Web Speech API (no iframe sandbox) + stall detection
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     let rec = null;
     let listening = false;
     let baseText = "";
     let finalTranscript = "";
+    let gotResult = false;
+    let stallTimer = null;
+
+    function clearStallTimer() {
+      if (stallTimer) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+    }
 
     function setVoiceIdle(msg, isError) {
+      clearStallTimer();
       listening = false;
       voiceBtn.textContent = "🎙️ Voice Input";
       voiceBtn.classList.remove("cm-btn-listening");
@@ -232,7 +242,7 @@
 
     if (!SpeechRec) {
       voiceBtn.disabled = true;
-      voiceStatus.textContent = "Speech Recognition not supported in this browser (use Chrome/Edge or Win + H).";
+      voiceStatus.textContent = "Browser Speech Recognition unsupported. Click inside Movie Review and press Win + H.";
     } else {
       rec = new SpeechRec();
       rec.continuous = true;
@@ -241,9 +251,25 @@
 
       rec.onspeechstart = () => {
         voiceStatus.textContent = "Speech detected — transcribing...";
+        clearStallTimer();
+        if (!gotResult) {
+          stallTimer = setTimeout(() => {
+            if (listening && !gotResult) {
+              listening = false;
+              try { rec.stop(); } catch {}
+              reviewInput.focus();
+              setVoiceIdle(
+                "Browser speech service did not return text (network/firewall may block Google Speech). Click inside the box and press Win + H for Windows Voice Typing.",
+                true
+              );
+            }
+          }, 4500);
+        }
       };
 
       rec.onresult = (e) => {
+        gotResult = true;
+        clearStallTimer();
         let interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const piece = e.results[i][0].transcript;
@@ -256,7 +282,12 @@
         const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
         reviewInput.value = baseText && spoken ? `${baseText} ${spoken}` : (baseText || spoken);
         updateCounts();
-        voiceStatus.textContent = "Listening — speaking into Movie Review...";
+        voiceStatus.style.color = "var(--pos)";
+        voiceStatus.textContent = "Listening — typing into Movie Review...";
+      };
+
+      rec.onnomatch = () => {
+        setVoiceIdle("Could not recognize speech clearly. Try again or press Win + H in the box.", true);
       };
 
       rec.onerror = (e) => {
@@ -264,14 +295,21 @@
           setVoiceIdle("Microphone permission denied. Allow microphone access in your browser.", true);
         } else if (e.error === "network") {
           setVoiceIdle("Browser speech service blocked/offline. Click inside Movie Review and press Win + H.", true);
+        } else if (e.error === "no-speech") {
+          setVoiceIdle("No speech detected. Check your Windows microphone or press Win + H in the box.", false);
         } else {
-          setVoiceIdle(`Voice error: ${e.error}`, true);
+          setVoiceIdle(`Voice error: ${e.error}. You can also press Win + H in the box.`, true);
         }
       };
 
       rec.onend = () => {
         if (listening) {
-          setVoiceIdle("Voice input stopped.", false);
+          setVoiceIdle(
+            gotResult
+              ? "Voice input added."
+              : "No transcript returned by browser. Click inside Movie Review and press Win + H.",
+            !gotResult
+          );
         }
       };
 
@@ -279,6 +317,7 @@
         if (!listening) {
           baseText = reviewInput.value.trim();
           finalTranscript = "";
+          gotResult = false;
           listening = true;
           voiceBtn.textContent = "🔴 Listening...";
           voiceBtn.classList.add("cm-btn-listening");
@@ -291,8 +330,14 @@
           }
         } else {
           listening = false;
+          clearStallTimer();
           rec.stop();
-          setVoiceIdle("Voice input added.", false);
+          setVoiceIdle(
+            gotResult
+              ? "Voice input added."
+              : "No transcript returned. Click inside Movie Review and press Win + H.",
+            !gotResult
+          );
         }
       });
     }
@@ -301,3 +346,4 @@
   })();
 </script>
 {% endblock %}
+
