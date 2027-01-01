@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import time
@@ -11,7 +12,7 @@ from typing import Any, AsyncIterator, List, Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -272,6 +273,55 @@ def get_metrics(request: Request) -> dict[str, Any]:
             detail="Model metrics not ready yet. Run backend/train_model.py first.",
         )
     return request.app.state.metrics
+
+
+@app.post("/transcribe", tags=["inference"])
+async def transcribe_audio(
+    audio: UploadFile = File(...),
+    language: str = Form("en-IN"),
+) -> dict[str, Any]:
+    """Transcribe uploaded WAV audio using Python SpeechRecognition (no faster-whisper)."""
+    raw = await audio.read()
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded audio file is empty.",
+        )
+
+    try:
+        import speech_recognition as sr
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SpeechRecognition not installed. Run: pip install SpeechRecognition",
+        ) from exc
+
+    safe_lang = language if language in {"en-IN", "ta-IN", "en-US"} else "en-IN"
+    start = time.perf_counter()
+    recognizer = sr.Recognizer()
+
+    try:
+        with sr.AudioFile(io.BytesIO(raw)) as source:
+            audio_data = recognizer.record(source)
+        text = recognizer.recognize_google(audio_data, language=safe_lang)
+    except sr.UnknownValueError:
+        text = ""
+    except sr.RequestError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Speech service unreachable ({exc}). Check internet/firewall.",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not process audio: {exc}",
+        ) from exc
+
+    return {
+        "text": text.strip(),
+        "language": safe_lang,
+        "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
+    }
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])

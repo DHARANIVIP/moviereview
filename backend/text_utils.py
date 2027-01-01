@@ -27,6 +27,53 @@ _CONTRACTION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+# Tanglish (Tamil + English) movie-review vocabulary -> English sentiment equivalents
+_TANGLISH_MAP: dict[str, str] = {
+    "padam": "movie",
+    "romba": "very",
+    "miga": "very",
+    "iruku": "is",
+    "irukku": "is",
+    "irunthuchu": "was",
+    "irunthuthu": "was",
+    "irundhuchu": "was",
+    "illa": "not",
+    "illai": "not",
+    "nalla": "good",
+    "nallathu": "good",
+    "supera": "great",
+    "semma": "amazing",
+    "sema": "amazing",
+    "massu": "amazing",
+    "tharam": "amazing",
+    "verithanam": "amazing",
+    "pakka": "perfect",
+    "arputham": "wonderful",
+    "azhaga": "beautiful",
+    "azhagu": "beautiful",
+    "sirappu": "excellent",
+    "pidichiruku": "loved it",
+    "pudichiruku": "loved it",
+    "pidichirukku": "loved it",
+    "pidikala": "hated it",
+    "pudikala": "hated it",
+    "pidikkala": "hated it",
+    "mokkai": "terrible",
+    "mokka": "terrible",
+    "kavalama": "terrible",
+    "kevalam": "terrible",
+    "kevalama": "terrible",
+    "kodumai": "terrible",
+    "mosam": "terrible",
+    "mosama": "terrible",
+    "kuppa": "garbage",
+    "kuppai": "garbage",
+    "boringa": "boring",
+    "kastam": "painful",
+    "kaduppu": "annoying",
+}
+
+
 def normalize_text(text: str) -> str:
     """Normalize a raw movie review while strictly preserving negation words.
 
@@ -34,7 +81,8 @@ def normalize_text(text: str) -> str:
       1. Unescape HTML entities, strip HTML tags and URLs.
       2. Lowercase text.
       3. Expand contractions (preserving negation cues like "not", "cannot").
-      4. Remove non-alphabetic characters and collapse whitespace.
+      4. Remove non-alphabetic characters and map common Tanglish review words.
+      5. Collapse whitespace.
     """
     cleaned = html.unescape(text)
     cleaned = HTML_TAG_RE.sub(" ", cleaned)
@@ -45,8 +93,8 @@ def normalize_text(text: str) -> str:
         cleaned = pattern.sub(replacement, cleaned)
 
     cleaned = NON_ALPHA_RE.sub(" ", cleaned)
-    cleaned = MULTISPACE_RE.sub(" ", cleaned).strip()
-    return cleaned
+    tokens = [_TANGLISH_MAP.get(tok, tok) for tok in cleaned.split()]
+    return " ".join(tokens).strip()
 
 
 def clean_review_text(text: str) -> str:

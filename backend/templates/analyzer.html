@@ -39,6 +39,10 @@
     <div class="cm-actions-row">
       <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">Analyze Review →</button>
       <button id="voiceBtn" type="button" class="cm-btn">🎙️ Voice Input</button>
+      <select id="voiceLang" autocomplete="off" class="cm-select" style="width: auto; padding: 9px 12px; font-size: 0.88rem;" aria-label="Voice language">
+        <option value="en-IN" selected>Tanglish / English (IN)</option>
+        <option value="ta-IN">Tamil (IN)</option>
+      </select>
       <button id="clearBtn" type="button" class="cm-btn">Clear</button>
     </div>
 
@@ -217,107 +221,135 @@
       }
     });
 
-    // Native browser Web Speech API with Windows Win+H fallback
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let rec = null;
-    let listening = false;
-    let baseText = "";
-    let finalTranscript = "";
-    let gotResult = false;
-    let stallTimer = null;
-
-    function clearStallTimer() {
-      if (stallTimer) {
-        clearTimeout(stallTimer);
-        stallTimer = null;
-      }
-    }
+    // Python SpeechRecognition via 16-bit PCM WAV + POST /transcribe (supports Tanglish en-IN)
+    let audioCtx = null;
+    let micStream = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let pcmChunks = [];
+    let inputSampleRate = 16000;
+    let recording = false;
 
     function setVoiceIdle(msg, isError) {
-      clearStallTimer();
-      listening = false;
+      recording = false;
+      voiceBtn.disabled = false;
       voiceBtn.textContent = "🎙️ Voice Input";
       voiceBtn.classList.remove("cm-btn-listening");
       voiceStatus.textContent = msg || "";
       voiceStatus.style.color = isError ? "var(--neg)" : "var(--text-muted)";
     }
 
-    if (!SpeechRec) {
+    function encodeWav(chunks, sampleRate) {
+      let totalLen = 0;
+      for (const c of chunks) totalLen += c.length;
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+      const buffer = new ArrayBuffer(44 + merged.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (pos, s) => {
+        for (let i = 0; i < s.length; i++) view.setUint8(pos + i, s.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + merged.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, merged.length * 2, true);
+      let idx = 44;
+      for (let i = 0; i < merged.length; i++, idx += 2) {
+        const s = Math.max(-1, Math.min(1, merged[i]));
+        view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function cleanupAudio() {
+      if (processorNode) { processorNode.disconnect(); processorNode = null; }
+      if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
+      if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+      if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+    }
+
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioContextCtor) {
       voiceBtn.disabled = true;
-      voiceStatus.textContent = "Speech Recognition not supported in this browser (click inside box and press Win + H).";
+      voiceStatus.textContent = "Microphone recording not supported in this browser.";
     } else {
-      rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = "en-US";
-
-      rec.onspeechstart = () => {
-        voiceStatus.textContent = "Speech detected — transcribing...";
-        clearStallTimer();
-        if (!gotResult) {
-          stallTimer = setTimeout(() => {
-            if (listening && !gotResult) {
-              listening = false;
-              try { rec.stop(); } catch {}
-              reviewInput.focus();
-              setVoiceIdle(
-                "Browser speech service did not return text. Click inside the box and press Win + H for Windows Voice Typing.",
-                true
-              );
-            }
-          }, 4500);
-        }
-      };
-
-      rec.onresult = (e) => {
-        gotResult = true;
-        clearStallTimer();
-        let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const piece = e.results[i][0].transcript;
-          if (e.results[i].isFinal) {
-            finalTranscript += (finalTranscript ? " " : "") + piece.trim();
-          } else {
-            interim += piece;
-          }
-        }
-        const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
-        reviewInput.value = baseText && spoken ? `${baseText} ${spoken}` : (baseText || spoken);
-        updateCounts();
-        voiceStatus.style.color = "var(--pos)";
-        voiceStatus.textContent = "Listening — typing into Movie Review...";
-      };
-
-      rec.onerror = (e) => {
-        setVoiceIdle(`Voice error (${e.error}). Click inside the box and press Win + H.`, true);
-      };
-
-      rec.onend = () => {
-        if (listening) {
-          setVoiceIdle(gotResult ? "Voice input added." : "Click inside the box and press Win + H.", !gotResult);
-        }
-      };
-
-      voiceBtn.addEventListener("click", () => {
-        if (!listening) {
-          baseText = reviewInput.value.trim();
-          finalTranscript = "";
-          gotResult = false;
-          listening = true;
-          voiceBtn.textContent = "🔴 Listening...";
-          voiceBtn.classList.add("cm-btn-listening");
-          voiceStatus.textContent = "Listening — speak now...";
-          voiceStatus.style.color = "var(--neg)";
+      voiceBtn.addEventListener("click", async () => {
+        if (!recording) {
+          hideError();
           try {
-            rec.start();
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioCtx = new AudioContextCtor({ sampleRate: 16000 });
+            inputSampleRate = audioCtx.sampleRate || 16000;
+            pcmChunks = [];
+            sourceNode = audioCtx.createMediaStreamSource(micStream);
+            processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+            processorNode.onaudioprocess = (e) => {
+              if (!recording) return;
+              pcmChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+            };
+            sourceNode.connect(processorNode);
+            processorNode.connect(audioCtx.destination);
+            recording = true;
+            voiceBtn.textContent = "🔴 Stop & Transcribe";
+            voiceBtn.classList.add("cm-btn-listening");
+            voiceStatus.style.color = "var(--neg)";
+            voiceStatus.textContent = "Recording — speak in Tanglish or English, then click Stop & Transcribe...";
           } catch (err) {
-            setVoiceIdle(`Could not start microphone: ${err.message}`, true);
+            cleanupAudio();
+            setVoiceIdle(
+              err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")
+                ? "Microphone permission denied. Allow microphone access in your browser."
+                : `Microphone error: ${err.message || err}`,
+              true
+            );
           }
         } else {
-          listening = false;
-          clearStallTimer();
-          rec.stop();
-          setVoiceIdle(gotResult ? "Voice input added." : "Click inside the box and press Win + H.", !gotResult);
+          recording = false;
+          const rate = inputSampleRate;
+          const chunks = pcmChunks.slice();
+          cleanupAudio();
+          const wavBlob = encodeWav(chunks, rate);
+          if (wavBlob.size <= 44) {
+            setVoiceIdle("No audio recorded. Try speaking again.", true);
+            return;
+          }
+          voiceBtn.disabled = true;
+          voiceBtn.textContent = "Transcribing...";
+          voiceStatus.style.color = "var(--text-muted)";
+          voiceStatus.textContent = "Transcribing speech...";
+          try {
+            const lang = document.getElementById("voiceLang")?.value || "en-IN";
+            const formData = new FormData();
+            formData.append("audio", wavBlob, "voice.wav");
+            formData.append("language", lang);
+            const resp = await fetch("/transcribe", { method: "POST", body: formData });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || "Transcription failed.");
+            const spoken = (data.text || "").trim();
+            if (!spoken) {
+              setVoiceIdle("No speech recognized. Try speaking closer to the mic.", false);
+              return;
+            }
+            const existing = reviewInput.value.trim();
+            reviewInput.value = existing ? `${existing} ${spoken}` : spoken;
+            updateCounts();
+            setVoiceIdle(`Voice added (${Number(data.latency_ms).toFixed(0)} ms). Click Analyze Review →`, false);
+          } catch (err) {
+            setVoiceIdle(err.message || "Transcription error.", true);
+          }
         }
       });
     }
