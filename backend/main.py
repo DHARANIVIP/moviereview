@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any, AsyncIterator, List, Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -272,6 +273,61 @@ def get_metrics(request: Request) -> dict[str, Any]:
             detail="Model metrics not ready yet. Run backend/train_model.py first.",
         )
     return request.app.state.metrics
+
+
+def _get_whisper_model(app_state: Any) -> Any:
+    """Lazy-load offline faster-whisper model once on first transcription request."""
+    model = getattr(app_state, "whisper_model", None)
+    if model is not None:
+        return model
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Offline speech-to-text requires faster-whisper. Run: pip install faster-whisper",
+        ) from exc
+
+    model_name = os.getenv("WHISPER_MODEL", "tiny.en")
+    model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    app_state.whisper_model = model
+    return model
+
+
+@app.post("/transcribe", tags=["inference"])
+async def transcribe_audio(
+    request: Request,
+    audio: UploadFile = File(...),
+) -> dict[str, Any]:
+    """Transcribe uploaded browser audio offline using faster-whisper."""
+    raw = await audio.read()
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded audio file is empty.",
+        )
+
+    model = _get_whisper_model(request.app.state)
+    suffix = Path(audio.filename or "recording.webm").suffix or ".webm"
+    start = time.perf_counter()
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(raw)
+            tmp_path = tmp.name
+        segments, _ = model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+        text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+    finally:
+        if tmp_path and Path(tmp_path).exists():
+            try:
+                Path(tmp_path).unlink()
+            except OSError:
+                pass
+
+    return {
+        "text": text,
+        "latency_ms": round((time.perf_counter() - start) * 1000.0, 2),
+    }
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])

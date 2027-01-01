@@ -215,129 +215,98 @@
       }
     });
 
-    // Native top-level Web Speech API (no iframe sandbox) + stall detection
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let rec = null;
-    let listening = false;
-    let baseText = "";
-    let finalTranscript = "";
-    let gotResult = false;
-    let stallTimer = null;
-
-    function clearStallTimer() {
-      if (stallTimer) {
-        clearTimeout(stallTimer);
-        stallTimer = null;
-      }
-    }
+    // Offline Python Speech-to-Text via MediaRecorder + POST /transcribe (no Google Speech needed)
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let micStream = null;
+    let recording = false;
 
     function setVoiceIdle(msg, isError) {
-      clearStallTimer();
-      listening = false;
+      recording = false;
+      voiceBtn.disabled = false;
       voiceBtn.textContent = "🎙️ Voice Input";
       voiceBtn.classList.remove("cm-btn-listening");
       voiceStatus.textContent = msg || "";
       voiceStatus.style.color = isError ? "var(--neg)" : "var(--text-muted)";
     }
 
-    if (!SpeechRec) {
+    function stopStream() {
+      if (micStream) {
+        micStream.getTracks().forEach((t) => t.stop());
+        micStream = null;
+      }
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
       voiceBtn.disabled = true;
-      voiceStatus.textContent = "Browser Speech Recognition unsupported. Click inside Movie Review and press Win + H.";
+      voiceStatus.textContent = "Microphone recording not supported in this browser (use Win + H on Windows).";
     } else {
-      rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = "en-US";
-
-      rec.onspeechstart = () => {
-        voiceStatus.textContent = "Speech detected — transcribing...";
-        clearStallTimer();
-        if (!gotResult) {
-          stallTimer = setTimeout(() => {
-            if (listening && !gotResult) {
-              listening = false;
-              try { rec.stop(); } catch {}
-              reviewInput.focus();
-              setVoiceIdle(
-                "Browser speech service did not return text (network/firewall may block Google Speech). Click inside the box and press Win + H for Windows Voice Typing.",
-                true
-              );
-            }
-          }, 4500);
-        }
-      };
-
-      rec.onresult = (e) => {
-        gotResult = true;
-        clearStallTimer();
-        let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const piece = e.results[i][0].transcript;
-          if (e.results[i].isFinal) {
-            finalTranscript += (finalTranscript ? " " : "") + piece.trim();
-          } else {
-            interim += piece;
-          }
-        }
-        const spoken = (finalTranscript + (interim ? " " + interim : "")).trim();
-        reviewInput.value = baseText && spoken ? `${baseText} ${spoken}` : (baseText || spoken);
-        updateCounts();
-        voiceStatus.style.color = "var(--pos)";
-        voiceStatus.textContent = "Listening — typing into Movie Review...";
-      };
-
-      rec.onnomatch = () => {
-        setVoiceIdle("Could not recognize speech clearly. Try again or press Win + H in the box.", true);
-      };
-
-      rec.onerror = (e) => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-          setVoiceIdle("Microphone permission denied. Allow microphone access in your browser.", true);
-        } else if (e.error === "network") {
-          setVoiceIdle("Browser speech service blocked/offline. Click inside Movie Review and press Win + H.", true);
-        } else if (e.error === "no-speech") {
-          setVoiceIdle("No speech detected. Check your Windows microphone or press Win + H in the box.", false);
-        } else {
-          setVoiceIdle(`Voice error: ${e.error}. You can also press Win + H in the box.`, true);
-        }
-      };
-
-      rec.onend = () => {
-        if (listening) {
-          setVoiceIdle(
-            gotResult
-              ? "Voice input added."
-              : "No transcript returned by browser. Click inside Movie Review and press Win + H.",
-            !gotResult
-          );
-        }
-      };
-
-      voiceBtn.addEventListener("click", () => {
-        if (!listening) {
-          baseText = reviewInput.value.trim();
-          finalTranscript = "";
-          gotResult = false;
-          listening = true;
-          voiceBtn.textContent = "🔴 Listening...";
-          voiceBtn.classList.add("cm-btn-listening");
-          voiceStatus.textContent = "Listening — speak now...";
-          voiceStatus.style.color = "var(--neg)";
+      voiceBtn.addEventListener("click", async () => {
+        if (!recording) {
+          hideError();
           try {
-            rec.start();
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioChunks = [];
+            const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+            mediaRecorder = mimeType ? new MediaRecorder(micStream, { mimeType }) : new MediaRecorder(micStream);
+
+            mediaRecorder.ondataavailable = (e) => {
+              if (e.data && e.data.size > 0) audioChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+              stopStream();
+              const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+              if (blob.size === 0) {
+                setVoiceIdle("No audio recorded. Try speaking again.", true);
+                return;
+              }
+              voiceBtn.disabled = true;
+              voiceBtn.textContent = "Transcribing...";
+              voiceStatus.style.color = "var(--text-muted)";
+              voiceStatus.textContent = "Transcribing speech locally in Python...";
+
+              try {
+                const formData = new FormData();
+                formData.append("audio", blob, "voice.webm");
+                const resp = await fetch("/transcribe", { method: "POST", body: formData });
+                const data = await resp.json();
+                if (!resp.ok) {
+                  throw new Error(data.detail || "Transcription failed.");
+                }
+                const spoken = (data.text || "").trim();
+                if (!spoken) {
+                  setVoiceIdle("No speech detected in recording. Try speaking closer to the mic.", false);
+                  return;
+                }
+                const existing = reviewInput.value.trim();
+                reviewInput.value = existing ? `${existing} ${spoken}` : spoken;
+                updateCounts();
+                setVoiceIdle(`Voice added (${Number(data.latency_ms).toFixed(0)} ms). Click Analyze Review →`, false);
+              } catch (err) {
+                setVoiceIdle(`${err.message} (or press Win + H inside the box)`, true);
+              }
+            };
+
+            mediaRecorder.start();
+            recording = true;
+            voiceBtn.textContent = "🔴 Stop & Transcribe";
+            voiceBtn.classList.add("cm-btn-listening");
+            voiceStatus.style.color = "var(--neg)";
+            voiceStatus.textContent = "Recording — speak now, then click Stop & Transcribe...";
           } catch (err) {
-            setVoiceIdle(`Could not start microphone: ${err.message}`, true);
+            stopStream();
+            if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+              setVoiceIdle("Microphone permission denied. Allow microphone access in your browser.", true);
+            } else {
+              setVoiceIdle(`Microphone error: ${err.message || err}`, true);
+            }
           }
         } else {
-          listening = false;
-          clearStallTimer();
-          rec.stop();
-          setVoiceIdle(
-            gotResult
-              ? "Voice input added."
-              : "No transcript returned. Click inside Movie Review and press Win + H.",
-            !gotResult
-          );
+          recording = false;
+          if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+          }
         }
       });
     }
