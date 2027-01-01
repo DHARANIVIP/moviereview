@@ -297,14 +297,23 @@ def _get_whisper_model(app_state: Any) -> Any:
             detail=f"Offline speech-to-text unavailable ({exc}). Press Win + H inside the box.",
         ) from exc
 
-    model_name = os.getenv("WHISPER_MODEL", "small")
+    model_name = os.getenv("WHISPER_MODEL", "medium")
     try:
         model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Whisper model '{model_name}' not downloaded yet. Run the one-time download command in PowerShell, or press Win + H inside the box.",
-        ) from exc
+    except Exception:
+        if model_name != "small":
+            try:
+                model = WhisperModel("small", device="cpu", compute_type="int8")
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Whisper model ('medium' or 'small') not downloaded yet. Run the download command in PowerShell, or press Win + H inside the box.",
+                ) from exc
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Whisper model 'small' not downloaded yet. Run the download command in PowerShell, or press Win + H inside the box.",
+            )
     app_state.whisper_model = model
     return model
 
@@ -362,7 +371,6 @@ async def transcribe_audio(
             task=safe_task,
             beam_size=5,
             vad_filter=False,
-            initial_prompt="Natural English movie review.",
         )
         text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
     else:
@@ -378,7 +386,6 @@ async def transcribe_audio(
                 task=safe_task,
                 beam_size=5,
                 vad_filter=False,
-                initial_prompt="Natural English movie review.",
             )
             text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
         finally:
