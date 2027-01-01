@@ -88,3 +88,4 @@ window.CineMood = (() => {
     exportCsv,
   };
 })();
+
