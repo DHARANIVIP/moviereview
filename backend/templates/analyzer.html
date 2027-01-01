@@ -39,7 +39,7 @@
     <div class="cm-actions-row">
       <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">Analyze Review →</button>
       <button id="voiceBtn" type="button" class="cm-btn">🎙️ Voice Input</button>
-      <select id="voiceLang" class="cm-select" style="width: auto; padding: 9px 12px; font-size: 0.88rem;" aria-label="Voice language">
+      <select id="voiceLang" autocomplete="off" class="cm-select" style="width: auto; padding: 9px 12px; font-size: 0.88rem;" aria-label="Voice language">
         <option value="ta|translate" selected>Tamil → English</option>
         <option value="en|transcribe">English</option>
       </select>
@@ -79,13 +79,22 @@
 
     <div class="cm-card" id="verdictResult" style="display: none;">
       <div class="cm-eyebrow" id="verdictMovie">VERDICT</div>
-      <div id="verdictLabel" class="cm-verdict-pos">Positive · 95.00%</div>
-      <div class="cm-bar-track">
-        <div id="verdictBar" class="cm-bar-fill" style="width: 50%;"></div>
+      <div class="cm-ring-wrap">
+        <div class="cm-ring">
+          <svg viewBox="0 0 112 112" aria-hidden="true">
+            <circle class="cm-ring-bg" cx="56" cy="56" r="46"></circle>
+            <circle id="verdictRingFg" class="cm-ring-fg" cx="56" cy="56" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
+          </svg>
+          <div class="cm-ring-text">
+            <span id="verdictRingPct">0%</span>
+            <span class="cm-ring-sub">Confidence</span>
+          </div>
+        </div>
+        <div>
+          <div id="verdictLabel" class="cm-verdict-pos" style="margin: 0 0 6px 0;">Positive</div>
+          <div id="verdictMeta" style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6;"></div>
+        </div>
       </div>
-      <div id="verdictMeta" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;"></div>
-      <div class="cm-eyebrow">Key Contributing Words</div>
-      <div id="contributorsWrap" class="cm-chips"></div>
     </div>
   </div>
 </div>
@@ -129,31 +138,24 @@
       document.getElementById("verdictMovie").textContent = `VERDICT · ${movieTitle}`;
       const labelEl = document.getElementById("verdictLabel");
       const isPos = data.sentiment === "POSITIVE";
+      const conf = Number(data.confidence);
       labelEl.className = isPos ? "cm-verdict-pos" : "cm-verdict-neg";
-      labelEl.textContent = `${isPos ? "Positive" : "Negative"} · ${Number(data.confidence).toFixed(2)}%`;
+      labelEl.textContent = isPos ? "Positive" : "Negative";
 
-      const posProb = Number(data.positive_probability);
-      const negProb = Number(100 - posProb);
-      const bar = document.getElementById("verdictBar");
-      bar.style.width = `${posProb}%`;
-      bar.style.background = isPos ? "var(--pos)" : "var(--neg)";
+      const ringFg = document.getElementById("verdictRingFg");
+      const ringPct = document.getElementById("verdictRingPct");
+      const circumference = 2 * Math.PI * 46;
+      ringFg.style.stroke = isPos ? "var(--pos)" : "var(--neg)";
+      ringFg.style.strokeDasharray = `${circumference}`;
+      ringFg.style.strokeDashoffset = `${circumference * (1 - Math.max(0, Math.min(100, conf)) / 100)}`;
+      ringPct.textContent = `${conf.toFixed(1)}%`;
+
+      const rawPos = Number(data.positive_probability);
+      const posProb = rawPos <= 1 ? rawPos * 100 : rawPos;
+      const negProb = Math.max(0, 100 - posProb);
 
       document.getElementById("verdictMeta").innerHTML =
-        `Positive: <strong>${posProb.toFixed(2)}%</strong> · Negative: <strong>${negProb.toFixed(2)}%</strong> · Latency: <strong>${Number(data.latency_ms).toFixed(2)} ms</strong>`;
-
-      const wrap = document.getElementById("contributorsWrap");
-      wrap.innerHTML = "";
-      if (!data.top_contributors || data.top_contributors.length === 0) {
-        wrap.innerHTML = '<span style="font-size:0.85rem;color:var(--text-muted);">No standout keywords detected.</span>';
-        return;
-      }
-      for (const item of data.top_contributors) {
-        const span = document.createElement("span");
-        span.className = item.weight >= 0 ? "cm-chip-pos" : "cm-chip-neg";
-        const sign = item.weight > 0 ? "+" : "";
-        span.textContent = `${item.token} (${sign}${Number(item.weight).toFixed(2)})`;
-        wrap.appendChild(span);
-      }
+        `Positive: <strong>${posProb.toFixed(2)}%</strong><br/>Negative: <strong>${negProb.toFixed(2)}%</strong><br/>Latency: <strong>${Number(data.latency_ms).toFixed(2)} ms</strong>`;
     }
 
     reviewInput.addEventListener("input", updateCounts);

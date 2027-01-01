@@ -361,7 +361,8 @@ async def transcribe_audio(
             language=lang_arg,
             task=safe_task,
             beam_size=5,
-            vad_filter=True,
+            vad_filter=False,
+            initial_prompt="Natural English movie review.",
         )
         text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
     else:
@@ -376,7 +377,8 @@ async def transcribe_audio(
                 language=lang_arg,
                 task=safe_task,
                 beam_size=5,
-                vad_filter=True,
+                vad_filter=False,
+                initial_prompt="Natural English movie review.",
             )
             text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
         finally:
