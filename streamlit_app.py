@@ -26,6 +26,7 @@ HERO_IMG_PATH = ROOT / "backend" / "static" / "images" / "hero-cinema.jpg"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+# pyrefly: ignore[missing-import]
 from text_utils import normalize_text  # noqa: E402
 
 SAMPLE_REVIEWS = {
@@ -487,6 +488,7 @@ def render_analyze(
             if not review_text.strip():
                 st.error("Please enter a movie review before analyzing.")
             else:
+                should_rerun = False
                 try:
                     res = predict_review(
                         review_text, sentiment_pipeline, features, feature_names, coefs
@@ -507,8 +509,11 @@ def render_analyze(
                             "Latency (ms)": res["latency_ms"],
                         },
                     )
+                    should_rerun = True
                 except ValueError as exc:
                     st.error(str(exc))
+                if should_rerun:
+                    st.rerun()
 
         last = st.session_state.get("last_result")
         if not last:
