@@ -20,7 +20,7 @@ import streamlit.components.v1 as components
 ROOT = Path(__file__).resolve().parent
 BACKEND_DIR = ROOT / "backend"
 MODEL_DIR = BACKEND_DIR / "model"
-HERO_IMG_PATH = ROOT / "frontend" / "public" / "images" / "hero-cinema.jpg"
+HERO_IMG_PATH = ROOT / "backend" / "static" / "images" / "hero-cinema.jpg"
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
@@ -320,11 +320,6 @@ def inject_styles() -> None:
     )
 
 
-def _load_sample(title: str, body: str) -> None:
-    st.session_state.movie_title = title
-    st.session_state.review_text = body
-
-
 def _clear_editor() -> None:
     st.session_state.movie_title = ""
     st.session_state.review_text = ""
@@ -618,17 +613,6 @@ def render_analyze(
         analyze_clicked = b_col1.button("Analyze Review →", type="primary", use_container_width=True)
         b_col2.button("Clear", key="clear_btn", use_container_width=True, on_click=_clear_editor)
 
-        st.markdown("<div class='cm-eyebrow' style='margin-top:0.85rem;margin-bottom:0.4rem;'>Sample Reviews</div>", unsafe_allow_html=True)
-        sample_cols = st.columns(len(SAMPLE_REVIEWS))
-        for idx, (label, (title, body)) in enumerate(SAMPLE_REVIEWS.items()):
-            sample_cols[idx].button(
-                label,
-                key=f"sample_{label}",
-                use_container_width=True,
-                on_click=_load_sample,
-                args=(title, body),
-            )
-
     with col_right:
         if analyze_clicked:
             if not review_text.strip():
@@ -665,42 +649,49 @@ def render_analyze(
                   <div class="cm-eyebrow">VERDICT</div>
                   <h3 style="margin:0.4rem 0 0.5rem 0;color:#71717A;">Awaiting review</h3>
                   <p style="color:#52525B;margin:0;font-size:0.94rem;">
-                    Enter a film review on the left or pick a sample below the editor to reveal its sentiment verdict.
+                    Enter a film review on the left to reveal its sentiment verdict.
                   </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
         else:
-            css_cls = "verdict-pos" if last["sentiment"] == "POSITIVE" else "verdict-neg"
+            is_pos = last["sentiment"] == "POSITIVE"
+            css_cls = "verdict-pos" if is_pos else "verdict-neg"
+            ring_color = "#1F6E56" if is_pos else "#B03030"
+            conf = float(last["confidence"])
+            circumference = 289.03
+            dash_offset = circumference * (1.0 - max(0.0, min(100.0, conf)) / 100.0)
             safe_title = html.escape(last["movie_title"])
             st.markdown(
                 f"""
                 <div class="cm-card">
                   <div class="cm-eyebrow">VERDICT · {safe_title}</div>
-                  <div class="{css_cls}">{last["sentiment"].title()} · {last["confidence"]:.2f}%</div>
-                  <div style="font-size:0.86rem;color:#52525B;">
-                    Positive: <strong>{last["positive_probability"]:.2f}%</strong> &nbsp;·&nbsp;
-                    Negative: <strong>{last["negative_probability"]:.2f}%</strong> &nbsp;·&nbsp;
-                    Latency: <strong>{last["latency_ms"]:.2f} ms</strong>
+                  <div style="display:flex;align-items:center;gap:20px;margin-top:12px;">
+                    <div style="position:relative;width:112px;height:112px;flex-shrink:0;">
+                      <svg viewBox="0 0 112 112" style="width:112px;height:112px;transform:rotate(-90deg);">
+                        <circle cx="56" cy="56" r="46" fill="none" stroke="#EAE6DD" stroke-width="9"></circle>
+                        <circle cx="56" cy="56" r="46" fill="none" stroke="{ring_color}" stroke-width="9"
+                          stroke-linecap="round" stroke-dasharray="{circumference}" stroke-dashoffset="{dash_offset:.2f}"></circle>
+                      </svg>
+                      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Georgia,serif;font-weight:700;font-size:1.2rem;color:#18181B;">
+                        <span>{conf:.1f}%</span>
+                        <span style="font-family:sans-serif;font-size:0.65rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;">Confidence</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="{css_cls}" style="margin:0 0 6px 0;">{last["sentiment"].title()}</div>
+                      <div style="font-size:0.88rem;color:#52525B;line-height:1.6;">
+                        Positive: <strong>{last["positive_probability"]:.2f}%</strong><br/>
+                        Negative: <strong>{last["negative_probability"]:.2f}%</strong><br/>
+                        Latency: <strong>{last["latency_ms"]:.2f} ms</strong>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            st.progress(last["positive_probability"] / 100.0)
-
-            st.markdown("<div class='cm-eyebrow' style='margin-top:0.8rem;margin-bottom:0.35rem;'>Key Contributing Words</div>", unsafe_allow_html=True)
-            if last["top_contributors"]:
-                chips = []
-                for item in last["top_contributors"]:
-                    cls = "token-pos" if item["weight"] >= 0 else "token-neg"
-                    sign = "+" if item["weight"] > 0 else ""
-                    tok = html.escape(item["token"])
-                    chips.append(f'<span class="{cls}">{tok} ({sign}{item["weight"]:.2f})</span>')
-                st.markdown(" ".join(chips), unsafe_allow_html=True)
-            else:
-                st.caption("No standout keywords detected.")
 
 
 def render_history() -> None:
@@ -815,19 +806,6 @@ def render_insights(metrics: dict[str, Any]) -> None:
                 )
             st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-    top_feats = metrics.get("top_features", [])
-    if top_feats:
-        st.markdown("#### Top Weighted Features")
-        pos_feats = [f for f in top_feats if f.get("weight", 0) >= 0]
-        neg_feats = [f for f in top_feats if f.get("weight", 0) < 0]
-        p_col, n_col = st.columns(2, gap="large")
-        with p_col:
-            st.markdown("**Strongest Positive Indicators**")
-            st.dataframe(pd.DataFrame(pos_feats), use_container_width=True, hide_index=True)
-        with n_col:
-            st.markdown("**Strongest Negative Indicators**")
-            st.dataframe(pd.DataFrame(neg_feats), use_container_width=True, hide_index=True)
-
 
 def main() -> None:
     if "history" not in st.session_state:
@@ -858,7 +836,6 @@ def main() -> None:
     st.markdown(
         '<div class="cm-footer">'
         '<span>CineMood · Movie Review Sentiment Analysis · Powered by TF-IDF &amp; Logistic Regression</span>'
-        '<span>3rd Year AUTO OPS (Q10)</span>'
         '</div>',
         unsafe_allow_html=True,
     )
