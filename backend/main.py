@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
+import sys
 import tempfile
 import time
+import types
+import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, List, Literal
@@ -281,17 +285,51 @@ def _get_whisper_model(app_state: Any) -> Any:
     if model is not None:
         return model
     try:
+        try:
+            import av  # noqa: F401
+        except Exception:
+            if "av" not in sys.modules:
+                sys.modules["av"] = types.ModuleType("av")
         from faster_whisper import WhisperModel
-    except ImportError as exc:
+    except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Offline speech-to-text requires faster-whisper. Run: pip install faster-whisper",
+            detail=f"Offline speech-to-text unavailable ({exc}). Press Win + H inside the box.",
         ) from exc
 
     model_name = os.getenv("WHISPER_MODEL", "tiny.en")
-    model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    try:
+        model = WhisperModel(model_name, device="cpu", compute_type="int8")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Whisper model '{model_name}' not downloaded yet. Run the one-time download command in PowerShell, or press Win + H inside the box.",
+        ) from exc
     app_state.whisper_model = model
     return model
+
+
+def _decode_wav_to_float32_16k(raw: bytes) -> np.ndarray:
+    """Decode PCM 16-bit WAV bytes to 16kHz mono float32 numpy array without av/ffmpeg."""
+    with wave.open(io.BytesIO(raw), "rb") as wf:
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        framerate = wf.getframerate()
+        frames = wf.readframes(wf.getnframes())
+    if sampwidth != 2:
+        raise ValueError("Expected 16-bit PCM WAV audio.")
+    samples = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if framerate != 16000 and len(samples) > 0:
+        duration = len(samples) / float(framerate)
+        target_len = max(1, int(round(duration * 16000)))
+        samples = np.interp(
+            np.linspace(0, len(samples) - 1, target_len),
+            np.arange(len(samples)),
+            samples,
+        ).astype(np.float32)
+    return samples
 
 
 @app.post("/transcribe", tags=["inference"])
@@ -308,21 +346,27 @@ async def transcribe_audio(
         )
 
     model = _get_whisper_model(request.app.state)
-    suffix = Path(audio.filename or "recording.webm").suffix or ".webm"
     start = time.perf_counter()
-    tmp_path: str | None = None
-    try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(raw)
-            tmp_path = tmp.name
-        segments, _ = model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+
+    if raw[:4] == b"RIFF":
+        audio_input: Any = _decode_wav_to_float32_16k(raw)
+        segments, _ = model.transcribe(audio_input, beam_size=1, vad_filter=True)
         text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
-    finally:
-        if tmp_path and Path(tmp_path).exists():
-            try:
-                Path(tmp_path).unlink()
-            except OSError:
-                pass
+    else:
+        suffix = Path(audio.filename or "recording.webm").suffix or ".webm"
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                tmp.write(raw)
+                tmp_path = tmp.name
+            segments, _ = model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+            text = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+        finally:
+            if tmp_path and Path(tmp_path).exists():
+                try:
+                    Path(tmp_path).unlink()
+                except OSError:
+                    pass
 
     return {
         "text": text,
