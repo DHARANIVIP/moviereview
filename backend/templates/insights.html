@@ -91,27 +91,6 @@
       </table>
     </div>
   </div>
-
-  {% set top_feats = metrics.get("top_features", []) %}
-  {% if top_feats %}
-  <div class="cm-two-col">
-    <div class="cm-card">
-      <div class="cm-eyebrow">Strongest Positive Indicators</div>
-      <div class="cm-chips">
-        {% for f in top_feats if f.weight >= 0 %}
-          <span class="cm-chip-pos">{{ f.token }} (+{{ "%.2f"|format(f.weight) }})</span>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="cm-card">
-      <div class="cm-eyebrow">Strongest Negative Indicators</div>
-      <div class="cm-chips">
-        {% for f in top_feats if f.weight < 0 %}
-          <span class="cm-chip-neg">{{ f.token }} ({{ "%.2f"|format(f.weight) }})</span>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-  {% endif %}
 {% endif %}
 {% endblock %}
+
