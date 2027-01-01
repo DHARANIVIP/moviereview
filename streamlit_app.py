@@ -155,14 +155,25 @@ def inject_styles() -> None:
             letter-spacing: -0.015em;
           }
 
-          /* Editorial Header + Right-Aligned Tabs */
-          div[data-testid="stTabs"] [data-baseweb="tab-list"] {
+          /* Editorial Header: Brand left, Tabs right in the same flex row */
+          div[data-testid="stTabs"] [role="tablist"] {
             display: flex !important;
+            align-items: center !important;
             justify-content: flex-end !important;
             gap: 24px !important;
             border-bottom: 1px solid #E4E0D7 !important;
-            padding-left: 180px !important;
             padding-bottom: 0 !important;
+          }
+          div[data-testid="stTabs"] [role="tablist"]::before {
+            content: "🎬 CineMood";
+            margin-right: auto !important;
+            font-family: Georgia, "Playfair Display", serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #18181B;
+            letter-spacing: -0.02em;
+            padding: 0.45rem 0;
+            white-space: nowrap;
           }
           div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
             background-color: #D99B26 !important;
@@ -171,24 +182,12 @@ def inject_styles() -> None:
             font-size: 0.95rem !important;
             font-weight: 500 !important;
             color: #52525B !important;
-            padding: 0.55rem 0.25rem !important;
+            padding: 0.6rem 0.25rem !important;
             background: transparent !important;
           }
           div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
             color: #18181B !important;
             font-weight: 600 !important;
-          }
-          .cm-brand-float {
-            font-family: Georgia, "Playfair Display", serif;
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: #18181B;
-            letter-spacing: -0.02em;
-            line-height: 2.5rem;
-            margin-bottom: -2.5rem;
-            position: relative;
-            z-index: 10;
-            pointer-events: none;
           }
 
           /* Overview Cinema Hero */
@@ -687,8 +686,6 @@ def main() -> None:
 
     inject_styles()
     sentiment_pipeline, features, feature_names, coefs, metrics = load_artifacts()
-
-    st.markdown('<div class="cm-brand-float">🎬 CineMood</div>', unsafe_allow_html=True)
 
     tab_overview, tab_analyze, tab_history, tab_insights = st.tabs(PAGES)
     with tab_overview:
