@@ -157,10 +157,15 @@ def inject_styles() -> None:
 
           /* Editorial Header + Right-Aligned Tabs */
           div[data-testid="stTabs"] [data-baseweb="tab-list"] {
-            justify-content: flex-end;
-            gap: 22px;
-            border-bottom: 1px solid #E4E0D7;
-            padding-bottom: 0;
+            display: flex !important;
+            justify-content: flex-end !important;
+            gap: 24px !important;
+            border-bottom: 1px solid #E4E0D7 !important;
+            padding-left: 180px !important;
+            padding-bottom: 0 !important;
+          }
+          div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background-color: #D99B26 !important;
           }
           div[data-testid="stTabs"] button[role="tab"] {
             font-size: 0.95rem !important;
@@ -172,7 +177,6 @@ def inject_styles() -> None:
           div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
             color: #18181B !important;
             font-weight: 600 !important;
-            border-bottom: 2px solid #D99B26 !important;
           }
           .cm-brand-float {
             font-family: Georgia, "Playfair Display", serif;
@@ -180,7 +184,8 @@ def inject_styles() -> None:
             font-weight: 700;
             color: #18181B;
             letter-spacing: -0.02em;
-            margin-bottom: -2.6rem;
+            line-height: 2.5rem;
+            margin-bottom: -2.5rem;
             position: relative;
             z-index: 10;
             pointer-events: none;
