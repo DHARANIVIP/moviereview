@@ -47,25 +47,6 @@
     </div>
 
     <div id="errorBox" class="cm-error" style="display: none;"></div>
-
-    <div class="cm-samples">
-      <span class="cm-eyebrow">Samples:</span>
-      <button type="button" class="cm-btn cm-btn-sm sample-btn"
-        data-title="In the Mood for Love"
-        data-body="Every corridor frame breathes with aching elegance. Wong Kar-wai transforms unspoken longing into pure visual poetry, carried by hypnotic cinematography and two unforgettable performances.">
-        In the Mood for Love
-      </button>
-      <button type="button" class="cm-btn cm-btn-sm sample-btn"
-        data-title="Rebel Moon"
-        data-body="Beneath all the glossy slow-motion spectacle lies a hollow, derivative script devoid of soul. The pacing drags mercilessly and the dialogue rings flat and uninspired.">
-        Rebel Moon
-      </button>
-      <button type="button" class="cm-btn cm-btn-sm sample-btn"
-        data-title="Aftersun"
-        data-body="Charlotte Wells captures the fragile ache of childhood memory with astonishing tenderness. Subtle, devastating, and brilliantly edited.">
-        Aftersun
-      </button>
-    </div>
   </div>
 
   <div>
@@ -159,15 +140,6 @@
     }
 
     reviewInput.addEventListener("input", updateCounts);
-
-    document.querySelectorAll(".sample-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        movieInput.value = btn.dataset.title || "";
-        reviewInput.value = btn.dataset.body || "";
-        hideError();
-        updateCounts();
-      });
-    });
 
     clearBtn.addEventListener("click", () => {
       movieInput.value = "";
