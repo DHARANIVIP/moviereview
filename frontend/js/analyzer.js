@@ -1,93 +1,11 @@
-{% extends "base.html" %}
-{% block title %}CineMood — Review Analyzer{% endblock %}
-
-{% block content %}
-<h2 style="font-size: 2rem; margin-bottom: 4px;">Review Analyzer</h2>
-<p style="color: var(--text-muted); margin-top: 0; margin-bottom: 24px;">
-  Paste or dictate a movie review below to predict its sentiment mood and key contributing words.
-</p>
-
-<div class="cm-split">
-  <div>
-    <div class="cm-field">
-      <div class="cm-label-row">
-        <label for="movieTitle" class="cm-eyebrow">Movie Name</label>
-      </div>
-      <input
-        id="movieTitle"
-        type="text"
-        class="cm-input"
-        maxlength="120"
-        placeholder="In the Mood for Love"
-      />
-    </div>
-
-    <div class="cm-field">
-      <div class="cm-label-row">
-        <label for="reviewText" class="cm-eyebrow">Movie Review</label>
-        <span id="countsLabel" style="font-size: 0.82rem; color: var(--text-eyebrow);">0 words · 0 / 10,000</span>
-      </div>
-      <textarea
-        id="reviewText"
-        class="cm-textarea"
-        maxlength="10000"
-        placeholder="Write, paste, or use Voice Input for a film review..."
-      ></textarea>
-      <div id="voiceStatus" class="cm-voice-status"></div>
-    </div>
-
-    <div class="cm-actions-row">
-      <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">Analyze Review →</button>
-      <button id="voiceBtn" type="button" class="cm-btn">🎙️ Voice Input</button>
-      <select id="voiceLang" autocomplete="off" class="cm-select" style="width: auto; padding: 9px 12px; font-size: 0.88rem;" aria-label="Voice language">
-        <option value="en-IN" selected>Tanglish / English (IN)</option>
-        <option value="ta-IN">Tamil (IN)</option>
-      </select>
-      <button id="clearBtn" type="button" class="cm-btn">Clear</button>
-    </div>
-
-    <div id="errorBox" class="cm-error" style="display: none;"></div>
-  </div>
-
-  <div>
-    <div class="cm-card" id="verdictIdle">
-      <div class="cm-eyebrow">Verdict</div>
-      <h3 style="margin: 10px 0 6px 0; color: var(--text-eyebrow);">Awaiting review</h3>
-      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
-        Enter a film review on the left or pick a sample below the editor to reveal its sentiment verdict.
-      </p>
-    </div>
-
-    <div class="cm-card" id="verdictResult" style="display: none;">
-      <div class="cm-eyebrow" id="verdictMovie">VERDICT</div>
-      <div class="cm-ring-wrap">
-        <div class="cm-ring">
-          <svg viewBox="0 0 112 112" aria-hidden="true">
-            <circle class="cm-ring-bg" cx="56" cy="56" r="46"></circle>
-            <circle id="verdictRingFg" class="cm-ring-fg" cx="56" cy="56" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
-          </svg>
-          <div class="cm-ring-text">
-            <span id="verdictRingPct">0%</span>
-            <span class="cm-ring-sub">Confidence</span>
-          </div>
-        </div>
-        <div>
-          <div id="verdictLabel" class="cm-verdict-pos" style="margin: 0 0 6px 0;">Positive</div>
-          <div id="verdictMeta" style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-  (() => {
+/* CineMood Review Analyzer Controller — Live /predict & /transcribe Integration */
+(() => {
+  document.addEventListener("DOMContentLoaded", () => {
     const movieInput = document.getElementById("movieTitle");
     const reviewInput = document.getElementById("reviewText");
     const countsLabel = document.getElementById("countsLabel");
     const voiceBtn = document.getElementById("voiceBtn");
+    const voiceLang = document.getElementById("voiceLang");
     const voiceStatus = document.getElementById("voiceStatus");
     const analyzeBtn = document.getElementById("analyzeBtn");
     const clearBtn = document.getElementById("clearBtn");
@@ -99,7 +17,7 @@
       const text = reviewInput.value;
       const trimmed = text.trim();
       const words = trimmed ? trimmed.split(/\s+/).length : 0;
-      countsLabel.textContent = `${words} words · ${text.length} / 10,000`;
+      countsLabel.textContent = `${words} word${words === 1 ? "" : "s"} · ${text.length} / 10,000`;
     }
 
     function showError(msg) {
@@ -114,18 +32,30 @@
 
     function renderVerdict(movieTitle, data) {
       verdictIdle.style.display = "none";
-      verdictResult.style.display = "block";
+      verdictResult.style.display = "flex";
 
-      document.getElementById("verdictMovie").textContent = `VERDICT · ${movieTitle}`;
-      const labelEl = document.getElementById("verdictLabel");
       const isPos = data.sentiment === "POSITIVE";
       const conf = Number(data.confidence);
+      verdictResult.classList.toggle("is-neg", !isPos);
+
+      document.getElementById("verdictMovie").textContent = movieTitle;
+      document.getElementById("verdictLatency").textContent = `${Number(data.latency_ms).toFixed(2)} ms`;
+
+      const badge = document.getElementById("verdictBadge");
+      badge.className = `cm-pill ${isPos ? "cm-pill-pos" : "cm-pill-neg"}`;
+      badge.textContent = isPos ? "Positive" : "Negative";
+
+      const labelEl = document.getElementById("verdictLabel");
       labelEl.className = isPos ? "cm-verdict-pos" : "cm-verdict-neg";
       labelEl.textContent = isPos ? "Positive" : "Negative";
 
+      const strength = conf >= 85 ? "Strong" : conf >= 65 ? "Clear" : "Mild";
+      document.getElementById("verdictSubtitle").textContent =
+        `${strength} ${isPos ? "positive" : "negative"} audience sentiment detected.`;
+
       const ringFg = document.getElementById("verdictRingFg");
       const ringPct = document.getElementById("verdictRingPct");
-      const circumference = 2 * Math.PI * 46;
+      const circumference = 2 * Math.PI * 76;
       ringFg.style.stroke = isPos ? "var(--pos)" : "var(--neg)";
       ringFg.style.strokeDasharray = `${circumference}`;
       ringFg.style.strokeDashoffset = `${circumference * (1 - Math.max(0, Math.min(100, conf)) / 100)}`;
@@ -135,19 +65,28 @@
       const posProb = rawPos <= 1 ? rawPos * 100 : rawPos;
       const negProb = Math.max(0, 100 - posProb);
 
-      document.getElementById("verdictMeta").innerHTML =
-        `Positive: <strong>${posProb.toFixed(2)}%</strong><br/>Negative: <strong>${negProb.toFixed(2)}%</strong><br/>Latency: <strong>${Number(data.latency_ms).toFixed(2)} ms</strong>`;
+      document.getElementById("verdictPosPct").textContent = `${posProb.toFixed(2)}%`;
+      document.getElementById("verdictNegPct").textContent = `${negProb.toFixed(2)}%`;
+      document.getElementById("splitPosBar").style.width = `${posProb}%`;
+      document.getElementById("splitNegBar").style.width = `${negProb}%`;
     }
 
     reviewInput.addEventListener("input", updateCounts);
+    reviewInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        analyzeBtn.click();
+      }
+    });
 
     clearBtn.addEventListener("click", () => {
       movieInput.value = "";
       reviewInput.value = "";
       hideError();
       updateCounts();
-      verdictIdle.style.display = "block";
+      verdictIdle.style.display = "flex";
       verdictResult.style.display = "none";
+      voiceStatus.textContent = "";
     });
 
     analyzeBtn.addEventListener("click", async () => {
@@ -158,18 +97,11 @@
         showError("Please enter a movie review before analyzing.");
         return;
       }
+
       analyzeBtn.disabled = true;
       analyzeBtn.textContent = "Analyzing...";
       try {
-        const resp = await fetch("/predict", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ review }),
-        });
-        const payload = await resp.json();
-        if (!resp.ok) {
-          throw new Error(payload.detail || "Prediction failed.");
-        }
+        const payload = await window.CineMoodAPI.predictReview(review);
         renderVerdict(title, payload);
         window.CineMood.addHistoryItem({
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -185,15 +117,17 @@
           confidence: Number(payload.confidence).toFixed(1),
           latencyMs: Number(payload.latency_ms).toFixed(2),
         });
+        window.CineMood.showToast(`Saved "${title}" to Review History.`, "success");
       } catch (err) {
         showError(err.message || "Could not analyze review.");
       } finally {
         analyzeBtn.disabled = false;
-        analyzeBtn.textContent = "Analyze Review →";
+        analyzeBtn.innerHTML = 'Analyze Review <i data-lucide="arrow-right"></i>';
+        window.CineMood.refreshIcons();
       }
     });
 
-    // Python SpeechRecognition via 16-bit PCM WAV + POST /transcribe (supports Tanglish en-IN)
+    // Voice Input via 16-bit PCM WAV -> POST /transcribe
     let audioCtx = null;
     let micStream = null;
     let sourceNode = null;
@@ -205,10 +139,11 @@
     function setVoiceIdle(msg, isError) {
       recording = false;
       voiceBtn.disabled = false;
-      voiceBtn.textContent = "🎙️ Voice Input";
       voiceBtn.classList.remove("cm-btn-listening");
+      voiceBtn.innerHTML = '<i data-lucide="mic"></i> Voice Input';
       voiceStatus.textContent = msg || "";
       voiceStatus.style.color = isError ? "var(--neg)" : "var(--text-muted)";
+      window.CineMood.refreshIcons();
     }
 
     function encodeWav(chunks, sampleRate) {
@@ -275,10 +210,11 @@
             sourceNode.connect(processorNode);
             processorNode.connect(audioCtx.destination);
             recording = true;
-            voiceBtn.textContent = "🔴 Stop & Transcribe";
             voiceBtn.classList.add("cm-btn-listening");
+            voiceBtn.innerHTML = '<i data-lucide="square"></i> Stop & Transcribe';
             voiceStatus.style.color = "var(--neg)";
-            voiceStatus.textContent = "Recording — speak in Tanglish or English, then click Stop & Transcribe...";
+            voiceStatus.textContent = "Recording — speak clearly, then click Stop & Transcribe.";
+            window.CineMood.refreshIcons();
           } catch (err) {
             cleanupAudio();
             setVoiceIdle(
@@ -295,7 +231,7 @@
           cleanupAudio();
           const wavBlob = encodeWav(chunks, rate);
           if (wavBlob.size <= 44) {
-            setVoiceIdle("No audio recorded. Try speaking again.", true);
+            setVoiceIdle("No audio recorded. Please try again.", true);
             return;
           }
           voiceBtn.disabled = true;
@@ -303,31 +239,24 @@
           voiceStatus.style.color = "var(--text-muted)";
           voiceStatus.textContent = "Transcribing speech...";
           try {
-            const lang = document.getElementById("voiceLang")?.value || "en-IN";
-            const formData = new FormData();
-            formData.append("audio", wavBlob, "voice.wav");
-            formData.append("language", lang);
-            const resp = await fetch("/transcribe", { method: "POST", body: formData });
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.detail || "Transcription failed.");
+            const lang = voiceLang ? voiceLang.value : "en-IN";
+            const data = await window.CineMoodAPI.transcribeAudio(wavBlob, lang);
             const spoken = (data.text || "").trim();
             if (!spoken) {
-              setVoiceIdle("No speech recognized. Try speaking closer to the mic.", false);
+              setVoiceIdle("No speech recognized. Try speaking closer to the microphone.", false);
               return;
             }
             const existing = reviewInput.value.trim();
             reviewInput.value = existing ? `${existing} ${spoken}` : spoken;
             updateCounts();
-            setVoiceIdle(`Voice added (${Number(data.latency_ms).toFixed(0)} ms). Click Analyze Review →`, false);
+            setVoiceIdle(`Voice added (${Number(data.latency_ms).toFixed(0)} ms).`, false);
           } catch (err) {
-            setVoiceIdle(err.message || "Transcription error.", true);
+            setVoiceIdle(err.message || "Transcription failed.", true);
           }
         }
       });
     }
 
     updateCounts();
-  })();
-</script>
-{% endblock %}
-
+  });
+})();

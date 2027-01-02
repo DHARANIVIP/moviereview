@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMood — Model Insights</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/navbar.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/model-insights.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <header class="cm-header">
+    <div class="cm-shell cm-header-inner">
+      <a href="index.html" class="cm-brand">
+        <img src="assets/logo.svg" alt="CineMood logo" />
+        <span>CineMood</span>
+      </a>
+      <nav class="cm-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="analyze.html">Analyze</a>
+        <a href="history.html">Review History</a>
+        <a href="model-insights.html" class="active">Model Insights</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cm-main">
+    <div class="cm-shell cm-fade-in">
+      <div class="cm-page-head">
+        <div>
+          <h1>Model Insights</h1>
+          <p class="cm-page-sub">
+            Live evaluation metrics returned from the backend classifier on the held-out test set.
+          </p>
+        </div>
+        <span id="modelVersionPill" class="cm-pill cm-mono">—</span>
+      </div>
+
+      <div id="insightsError" class="cm-error" style="display: none;"></div>
+
+      <div id="insightsContent" style="display: none;">
+        <section class="cm-kpi-grid-5" aria-label="Model evaluation scores">
+          <div class="cm-kpi pos">
+            <div class="cm-eyebrow">Accuracy</div>
+            <div class="cm-kpi-val" id="mAcc">—</div>
+            <div class="cm-kpi-bar"><span id="bAcc" style="width: 0%; background: var(--pos);"></span></div>
+          </div>
+          <div class="cm-kpi">
+            <div class="cm-eyebrow">Precision</div>
+            <div class="cm-kpi-val" id="mPrec">—</div>
+            <div class="cm-kpi-bar"><span id="bPrec" style="width: 0%;"></span></div>
+          </div>
+          <div class="cm-kpi">
+            <div class="cm-eyebrow">Recall</div>
+            <div class="cm-kpi-val" id="mRec">—</div>
+            <div class="cm-kpi-bar"><span id="bRec" style="width: 0%;"></span></div>
+          </div>
+          <div class="cm-kpi">
+            <div class="cm-eyebrow">F1 Score</div>
+            <div class="cm-kpi-val" id="mF1">—</div>
+            <div class="cm-kpi-bar"><span id="bF1" style="width: 0%;"></span></div>
+          </div>
+          <div class="cm-kpi pos">
+            <div class="cm-eyebrow">ROC-AUC</div>
+            <div class="cm-kpi-val" id="mAuc">—</div>
+            <div class="cm-kpi-bar"><span id="bAuc" style="width: 0%; background: var(--pos);"></span></div>
+          </div>
+        </section>
+
+        <section class="cm-card cm-summary-card">
+          <div class="cm-eyebrow">Training &amp; Dataset Summary</div>
+          <div class="cm-meta-grid">
+            <div class="cm-meta-item">
+              <div class="cm-meta-label">Algorithm</div>
+              <div class="cm-meta-value" id="metaAlgo">—</div>
+            </div>
+            <div class="cm-meta-item">
+              <div class="cm-meta-label">Dataset</div>
+              <div class="cm-meta-value" id="metaDataset">—</div>
+            </div>
+            <div class="cm-meta-item">
+              <div class="cm-meta-label">Train Split</div>
+              <div class="cm-meta-value" id="metaTrain">—</div>
+            </div>
+            <div class="cm-meta-item">
+              <div class="cm-meta-label">Test Split</div>
+              <div class="cm-meta-value" id="metaTest">—</div>
+            </div>
+            <div class="cm-meta-item">
+              <div class="cm-meta-label">CV AUC · C</div>
+              <div class="cm-meta-value" id="metaCv">—</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="cm-footer">
+    <div class="cm-shell cm-footer-inner">
+      <span><strong>CineMood</strong> · Movie Review Sentiment Analysis</span>
+      <span>TF-IDF &amp; Calibrated Logistic Regression</span>
+    </div>
+  </footer>
+
+  <div id="cmToastContainer" class="cm-toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/model-insights.js"></script>
+</body>
+</html>

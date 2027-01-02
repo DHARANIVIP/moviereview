@@ -1,0 +1,70 @@
+/* CineMood Navbar — Centered Links, Left Brand, Right Minimal Theme Toggle */
+.cm-header {
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--bg-header);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-hair);
+}
+
+.cm-header-inner {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 64px;
+  gap: 16px;
+}
+
+.cm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.015em;
+  justify-self: start;
+}
+
+.cm-brand img {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.cm-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: nowrap;
+}
+
+.cm-nav a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 0.94rem;
+  font-weight: 500;
+  padding: 20px 2px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.16s ease, border-color 0.16s ease;
+  white-space: nowrap;
+}
+
+.cm-nav a:hover {
+  color: var(--text-main);
+}
+
+.cm-nav a.active {
+  color: var(--text-main);
+  font-weight: 600;
+  border-bottom-color: var(--gold);
+}

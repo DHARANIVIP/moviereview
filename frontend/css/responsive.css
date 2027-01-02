@@ -1,0 +1,99 @@
+/* CineMood Responsive Rules — Desktop to Mobile, Zero Horizontal Scroll */
+@media (max-width: 1120px) {
+  .cm-kpi-grid-5,
+  .cm-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cm-dash-charts {
+    grid-template-columns: 1fr;
+  }
+
+  .cm-recent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .cm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cm-split,
+  .cm-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .cm-verdict-sticky {
+    position: static;
+  }
+
+  .cm-nav-status {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --page-pad-x: clamp(16px, 4vw, 20px);
+  }
+
+  .cm-header-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 12px;
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+
+  .cm-header-actions {
+    position: absolute;
+    right: var(--page-pad-x);
+    top: 12px;
+  }
+
+  .cm-nav {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 18px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .cm-nav a {
+    padding: 8px 2px;
+    font-size: 0.88rem;
+  }
+
+  .cm-hero {
+    min-height: 280px;
+    padding: 32px 22px;
+  }
+
+  .cm-kpi-grid,
+  .cm-kpi-grid-5,
+  .cm-meta-grid,
+  .cm-recent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cm-ring-wrap {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .cm-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .cm-matrix {
+    grid-template-columns: 68px repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .cm-matrix-cell {
+    padding: 16px 8px;
+  }
+}

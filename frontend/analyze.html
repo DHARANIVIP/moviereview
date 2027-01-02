@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMood — Analyze Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/navbar.css" />
+  <link rel="stylesheet" href="css/analyzer.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <header class="cm-header">
+    <div class="cm-shell cm-header-inner">
+      <a href="index.html" class="cm-brand">
+        <img src="assets/logo.svg" alt="CineMood logo" />
+        <span>CineMood</span>
+      </a>
+      <nav class="cm-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="analyze.html" class="active">Analyze</a>
+        <a href="history.html">Review History</a>
+        <a href="model-insights.html">Model Insights</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cm-main">
+    <div class="cm-shell cm-fade-in">
+      <div class="cm-page-head">
+        <div>
+          <h1>Review Analyzer</h1>
+          <p class="cm-page-sub">
+            Type, paste, or dictate a movie review to get an instant sentiment verdict and confidence breakdown.
+          </p>
+        </div>
+      </div>
+
+      <div class="cm-split">
+        <div class="cm-card cm-editor-card">
+          <div class="cm-field">
+            <div class="cm-label-row">
+              <label for="movieTitle" class="cm-eyebrow">Movie Name</label>
+              <span style="font-size: 0.78rem; color: var(--text-eyebrow);">Optional</span>
+            </div>
+            <input
+              id="movieTitle"
+              type="text"
+              class="cm-input"
+              maxlength="120"
+              placeholder="e.g., In the Mood for Love"
+            />
+          </div>
+
+          <div class="cm-field cm-field-grow">
+            <div class="cm-label-row">
+              <label for="reviewText" class="cm-eyebrow">Movie Review</label>
+              <span id="countsLabel" class="cm-mono" style="font-size: 0.78rem; color: var(--text-eyebrow);">0 words · 0 / 10,000</span>
+            </div>
+            <textarea
+              id="reviewText"
+              class="cm-textarea"
+              maxlength="10000"
+              placeholder="Write, paste, or use Voice Input for a movie review..."
+            ></textarea>
+            <div id="voiceStatus" class="cm-voice-status"></div>
+          </div>
+
+          <div class="cm-actions-row">
+            <button id="analyzeBtn" type="button" class="cm-btn cm-btn-primary">
+              Analyze Review <i data-lucide="arrow-right"></i>
+            </button>
+            <button id="voiceBtn" type="button" class="cm-btn">
+              <i data-lucide="mic"></i> Voice Input
+            </button>
+            <select id="voiceLang" autocomplete="off" class="cm-select cm-voice-lang" aria-label="Voice language">
+              <option value="en-IN" selected>Tanglish / English (IN)</option>
+              <option value="ta-IN">Tamil (IN)</option>
+              <option value="en-US">English (US)</option>
+            </select>
+            <button id="clearBtn" type="button" class="cm-btn cm-btn-danger">
+              <i data-lucide="trash-2"></i> Clear
+            </button>
+            <span class="cm-hint">Ctrl + Enter to analyze</span>
+          </div>
+
+          <div id="errorBox" class="cm-error" style="display: none;"></div>
+        </div>
+
+        <div class="cm-verdict-sticky">
+          <div class="cm-card cm-verdict-idle" id="verdictIdle">
+            <div class="cm-idle-icon"><i data-lucide="film"></i></div>
+            <div class="cm-eyebrow">Sentiment Verdict</div>
+            <h3 style="margin: 10px 0 8px 0; font-size: 1.55rem;">Ready to analyze</h3>
+            <p style="margin: 0 auto; max-width: 340px; color: var(--text-muted); font-size: 0.94rem;">
+              Enter a movie review on the left or use Voice Input to view the confidence gauge and sentiment breakdown.
+            </p>
+          </div>
+
+          <div class="cm-card cm-verdict-card" id="verdictResult" style="display: none;">
+            <div class="cm-verdict-head">
+              <div>
+                <div class="cm-eyebrow">Sentiment Verdict</div>
+                <div id="verdictMovie" class="cm-verdict-movie">Untitled Film</div>
+              </div>
+              <span id="verdictBadge" class="cm-pill cm-pill-pos">Positive</span>
+            </div>
+
+            <div class="cm-ring-center">
+              <div class="cm-ring" id="verdictRingWrap">
+                <svg viewBox="0 0 180 180" aria-hidden="true">
+                  <circle class="cm-ring-bg" cx="90" cy="90" r="76"></circle>
+                  <circle id="verdictRingFg" class="cm-ring-fg" cx="90" cy="90" r="76" stroke-dasharray="477.52" stroke-dashoffset="477.52"></circle>
+                </svg>
+                <div class="cm-ring-text">
+                  <span id="verdictRingPct">0%</span>
+                  <span class="cm-ring-sub">Confidence</span>
+                </div>
+              </div>
+              <div class="cm-verdict-summary">
+                <div id="verdictLabel" class="cm-verdict-pos">Positive</div>
+                <p id="verdictSubtitle" style="margin: 0; font-size: 0.94rem; color: var(--text-muted);"></p>
+              </div>
+            </div>
+
+            <div class="cm-prob-cards">
+              <div class="cm-prob-tile pos">
+                <span class="cm-prob-tile-label">Positive Probability</span>
+                <span id="verdictPosPct" class="cm-prob-tile-val">0.00%</span>
+              </div>
+              <div class="cm-prob-tile neg">
+                <span class="cm-prob-tile-label">Negative Probability</span>
+                <span id="verdictNegPct" class="cm-prob-tile-val">0.00%</span>
+              </div>
+            </div>
+
+            <div class="cm-prob-block">
+              <div class="cm-split-bar" role="img" aria-label="Sentiment probability split">
+                <div id="splitPosBar" class="cm-split-pos" style="width: 50%;"></div>
+                <div id="splitNegBar" class="cm-split-neg" style="width: 50%;"></div>
+              </div>
+            </div>
+
+            <div class="cm-verdict-foot">
+              <span class="cm-verdict-meta">Response time: <strong id="verdictLatency" class="cm-mono">— ms</strong></span>
+              <a href="history.html" class="cm-section-link">View History <i data-lucide="arrow-right"></i></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="cm-footer">
+    <div class="cm-shell cm-footer-inner">
+      <span><strong>CineMood</strong> · Movie Review Sentiment Analysis</span>
+      <span>TF-IDF &amp; Calibrated Logistic Regression</span>
+    </div>
+  </footer>
+
+  <div id="cmToastContainer" class="cm-toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/analyzer.js"></script>
+</body>
+</html>

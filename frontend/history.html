@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMood — Review History</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/navbar.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/history.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <header class="cm-header">
+    <div class="cm-shell cm-header-inner">
+      <a href="index.html" class="cm-brand">
+        <img src="assets/logo.svg" alt="CineMood logo" />
+        <span>CineMood</span>
+      </a>
+      <nav class="cm-nav" aria-label="Main navigation">
+        <a href="index.html">Overview</a>
+        <a href="analyze.html">Analyze</a>
+        <a href="history.html" class="active">Review History</a>
+        <a href="model-insights.html">Model Insights</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cm-main">
+    <div class="cm-shell cm-fade-in">
+      <div class="cm-page-head">
+        <div>
+          <h1>Review History</h1>
+          <p id="historyCount" class="cm-page-sub">Showing 0 reviews</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button id="exportCsvBtn" type="button" class="cm-btn cm-btn-primary">
+            <i data-lucide="download"></i> Export CSV
+          </button>
+          <button id="clearAllBtn" type="button" class="cm-btn cm-btn-danger">
+            <i data-lucide="trash-2"></i> Clear History
+          </button>
+        </div>
+      </div>
+
+      <section class="cm-kpi-grid" aria-label="History summary">
+        <div class="cm-kpi neutral">
+          <div class="cm-eyebrow">Total Saved</div>
+          <div class="cm-kpi-val" id="histTotal">0</div>
+          <div class="cm-kpi-sub">All saved analyses</div>
+        </div>
+        <div class="cm-kpi pos">
+          <div class="cm-eyebrow">Positive</div>
+          <div class="cm-kpi-val" id="histPos">0</div>
+          <div class="cm-kpi-sub" id="histPosRate">0.0% of total</div>
+        </div>
+        <div class="cm-kpi neg">
+          <div class="cm-eyebrow">Negative</div>
+          <div class="cm-kpi-val" id="histNeg">0</div>
+          <div class="cm-kpi-sub" id="histNegRate">0.0% of total</div>
+        </div>
+        <div class="cm-kpi gold">
+          <div class="cm-eyebrow">Avg. Confidence</div>
+          <div class="cm-kpi-val" id="histAvgConf">0.0%</div>
+          <div class="cm-kpi-sub">Across saved reviews</div>
+        </div>
+      </section>
+
+      <div class="cm-toolbar">
+        <div class="cm-search-wrap">
+          <i data-lucide="search"></i>
+          <input
+            id="searchInput"
+            type="text"
+            class="cm-input cm-search-input"
+            placeholder="Search movie title or review text..."
+          />
+        </div>
+
+        <div class="cm-seg-group" role="group" aria-label="Filter by sentiment">
+          <button type="button" class="cm-seg-btn active" data-filter="ALL">All</button>
+          <button type="button" class="cm-seg-btn" data-filter="POSITIVE">Positive</button>
+          <button type="button" class="cm-seg-btn" data-filter="NEGATIVE">Negative</button>
+        </div>
+
+        <select id="sortSelect" class="cm-select cm-filter-select" aria-label="Sort reviews">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="highest">Highest confidence</option>
+          <option value="lowest">Lowest confidence</option>
+        </select>
+      </div>
+
+      <div class="cm-table-wrap">
+        <table class="cm-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Movie Name</th>
+              <th>Movie Review</th>
+              <th>Sentiment</th>
+              <th>Confidence</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="detailModal" class="cm-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="cm-modal">
+      <div class="cm-modal-head">
+        <div>
+          <div class="cm-eyebrow" id="modalMeta">—</div>
+          <h3 id="modalTitle" style="font-size: 1.55rem; margin: 4px 0 0 0;">Movie Title</h3>
+        </div>
+        <button id="modalCloseBtn" type="button" class="cm-btn cm-btn-sm" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="cm-modal-meta-row">
+        <span id="modalSentiment" class="cm-pill cm-pill-pos"><span class="cm-pill-dot"></span> Positive</span>
+        <span id="modalConf" class="cm-pill cm-mono">—</span>
+      </div>
+      <div id="modalBody" class="cm-modal-body"></div>
+      <div class="cm-modal-foot">
+        <button id="modalCopyBtn" type="button" class="cm-btn cm-btn-sm">
+          <i data-lucide="copy"></i> Copy Review
+        </button>
+        <button id="modalDoneBtn" type="button" class="cm-btn cm-btn-primary cm-btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="cm-footer">
+    <div class="cm-shell cm-footer-inner">
+      <span><strong>CineMood</strong> · Movie Review Sentiment Analysis</span>
+      <span>TF-IDF &amp; Calibrated Logistic Regression</span>
+    </div>
+  </footer>
+
+  <div id="cmToastContainer" class="cm-toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>

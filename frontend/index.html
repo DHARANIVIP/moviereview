@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineMood — Overview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/navbar.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <header class="cm-header">
+    <div class="cm-shell cm-header-inner">
+      <a href="index.html" class="cm-brand">
+        <img src="assets/logo.svg" alt="CineMood logo" />
+        <span>CineMood</span>
+      </a>
+      <nav class="cm-nav" aria-label="Main navigation">
+        <a href="index.html" class="active">Overview</a>
+        <a href="analyze.html">Analyze</a>
+        <a href="history.html">Review History</a>
+        <a href="model-insights.html">Model Insights</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cm-main cm-main-flush">
+    <section class="cm-hero">
+      <div class="cm-hero-content cm-fade-in">
+        <h1>Every Review Tells a Story.</h1>
+        <p>Discover audience sentiment through movie reviews.</p>
+        <div class="cm-hero-actions">
+          <a href="analyze.html" class="cm-btn cm-btn-primary">Analyze Review</a>
+          <a href="model-insights.html" class="cm-btn cm-btn-ghost-dark">
+            Model Insights <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="cm-shell cm-kpi-section cm-fade-in">
+      <div id="apiNotice" class="cm-banner" style="display: none;"></div>
+
+      <section class="cm-kpi-grid" aria-label="Overview statistics">
+        <div class="cm-kpi neutral">
+          <div class="cm-eyebrow">Total Reviews</div>
+          <div class="cm-kpi-val" id="kpiTotal">0</div>
+          <div class="cm-kpi-sub" id="kpiAvgConf">0.0% avg. confidence</div>
+        </div>
+
+        <div class="cm-kpi pos">
+          <div class="cm-eyebrow">Positive Reviews</div>
+          <div class="cm-kpi-val" id="kpiPos">0</div>
+          <div class="cm-kpi-sub" id="kpiPosRate">0.0% of total</div>
+        </div>
+
+        <div class="cm-kpi neg">
+          <div class="cm-eyebrow">Negative Reviews</div>
+          <div class="cm-kpi-val" id="kpiNeg">0</div>
+          <div class="cm-kpi-sub" id="kpiNegRate">0.0% of total</div>
+        </div>
+
+        <div class="cm-kpi gold">
+          <div class="cm-eyebrow">Model Accuracy</div>
+          <div class="cm-kpi-val" id="kpiAcc">—</div>
+          <div class="cm-kpi-sub" id="kpiAccSub">Holdout test set</div>
+        </div>
+      </section>
+
+      <section id="recentSection" style="display: none;">
+        <div class="cm-section-head">
+          <h3>Recent Analyses</h3>
+          <a href="history.html" class="cm-section-link">
+            View all <i data-lucide="arrow-right"></i>
+          </a>
+        </div>
+        <div id="recentGrid" class="cm-recent-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="cm-footer">
+    <div class="cm-shell cm-footer-inner">
+      <span><strong>CineMood</strong> · Movie Review Sentiment Analysis</span>
+      <span>TF-IDF &amp; Calibrated Logistic Regression</span>
+    </div>
+  </footer>
+
+  <div id="cmToastContainer" class="cm-toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/api.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
