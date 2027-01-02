@@ -14,9 +14,8 @@ import joblib
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 if __package__:
@@ -26,8 +25,7 @@ else:
 
 DEFAULT_MODEL_DIR = str(Path(__file__).resolve().parent / "model")
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-TEMPLATES_DIR = BASE_DIR / "templates"
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
 TOP_K_CONTRIBUTORS = 6
 
 
@@ -203,54 +201,46 @@ app.add_middleware(
     expose_headers=["X-Inference-Ms"],
 )
 
-if STATIC_DIR.is_dir():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+def _serve_frontend_page(filename: str) -> FileResponse:
+    page_path = FRONTEND_DIR / filename
+    if not page_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Frontend page '{filename}' not found.",
+        )
+    return FileResponse(path=str(page_path), media_type="text/html")
 
 
-@app.get("/", response_class=HTMLResponse, include_in_schema=False)
-def page_overview(request: Request) -> HTMLResponse:
-    metrics = getattr(request.app.state, "metrics", None) or {}
-    tm = metrics.get("test_metrics", {})
-    acc_pct = tm.get("accuracy") * 100.0 if isinstance(tm.get("accuracy"), (int, float)) else None
-    test_size = f"{metrics['test_size']:,}" if isinstance(metrics.get("test_size"), int) else None
-    return templates.TemplateResponse(
-        request=request,
-        name="overview.html",
-        context={
-            "active_page": "overview",
-            "accuracy_pct": acc_pct,
-            "test_size": test_size,
-        },
-    )
+for _asset_folder in ("css", "js", "assets"):
+    _asset_path = FRONTEND_DIR / _asset_folder
+    if _asset_path.is_dir():
+        app.mount(f"/{_asset_folder}", StaticFiles(directory=str(_asset_path)), name=f"frontend_{_asset_folder}")
 
 
-@app.get("/analyzer", response_class=HTMLResponse, include_in_schema=False)
-def page_analyzer(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request=request,
-        name="analyzer.html",
-        context={"active_page": "analyzer"},
-    )
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def page_overview() -> FileResponse:
+    return _serve_frontend_page("index.html")
 
 
-@app.get("/history", response_class=HTMLResponse, include_in_schema=False)
-def page_history(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request=request,
-        name="history.html",
-        context={"active_page": "history"},
-    )
+@app.get("/analyze", include_in_schema=False)
+@app.get("/analyze.html", include_in_schema=False)
+@app.get("/analyzer", include_in_schema=False)
+def page_analyzer() -> FileResponse:
+    return _serve_frontend_page("analyze.html")
 
 
-@app.get("/insights", response_class=HTMLResponse, include_in_schema=False)
-def page_insights(request: Request) -> HTMLResponse:
-    metrics = getattr(request.app.state, "metrics", None)
-    return templates.TemplateResponse(
-        request=request,
-        name="insights.html",
-        context={"active_page": "insights", "metrics": metrics},
-    )
+@app.get("/history", include_in_schema=False)
+@app.get("/history.html", include_in_schema=False)
+def page_history() -> FileResponse:
+    return _serve_frontend_page("history.html")
+
+
+@app.get("/model-insights", include_in_schema=False)
+@app.get("/model-insights.html", include_in_schema=False)
+@app.get("/insights", include_in_schema=False)
+def page_insights() -> FileResponse:
+    return _serve_frontend_page("model-insights.html")
 
 
 @app.get("/health", tags=["system"])

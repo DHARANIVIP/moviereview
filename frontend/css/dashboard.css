@@ -1,0 +1,177 @@
+/* CineMood Overview / Dashboard — Edge-to-Edge Cinema Hero & Crisp KPI Strip */
+.cm-hero {
+  position: relative;
+  width: 100%;
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(56px, 7vw, 96px) var(--page-pad-x);
+  color: #F4F4F5;
+  background-color: #0B0D10;
+  background-image:
+    linear-gradient(90deg, rgba(10, 12, 15, 0.92) 0%, rgba(12, 14, 18, 0.72) 48%, rgba(12, 14, 18, 0.36) 100%),
+    url("../assets/images/hero-cinema.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-bottom: 1px solid var(--border-hair);
+}
+
+.cm-hero-content {
+  max-width: 680px;
+}
+
+.cm-hero h1 {
+  color: #F5F5F5;
+  font-size: clamp(2.6rem, 4.9vw, 4.3rem);
+  line-height: 1.04;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.cm-hero p {
+  color: #D4D4D8;
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  line-height: 1.55;
+  margin: 0 0 30px 0;
+  max-width: 520px;
+}
+
+.cm-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 4 Equal Responsive KPI Columns matching screenshot */
+.cm-kpi-section {
+  width: 100%;
+  padding-top: 28px;
+}
+
+.cm-kpi-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.cm-kpi {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hair);
+  border-top: 2px solid var(--gold);
+  border-radius: var(--radius-sm);
+  padding: 20px 22px;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  min-width: 0;
+}
+
+.cm-kpi:hover {
+  transform: translateY(-2px);
+}
+
+.cm-kpi.neutral { border-top-color: #3A404A; }
+.cm-kpi.pos { border-top-color: var(--pos); }
+.cm-kpi.neg { border-top-color: var(--neg); }
+
+.cm-kpi-val {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(2rem, 2.5vw, 2.45rem);
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 10px 0 6px 0;
+  color: var(--text-main);
+}
+
+.cm-kpi.pos .cm-kpi-val { color: var(--pos); }
+.cm-kpi.neg .cm-kpi-val { color: var(--neg); }
+.cm-kpi.gold .cm-kpi-val { color: var(--gold); }
+
+.cm-kpi-sub {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+/* Charts Row on Overview */
+.cm-dash-charts {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.cm-chart-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hair);
+  border-radius: var(--radius-sm);
+  padding: 20px 24px;
+  min-width: 0;
+}
+
+.cm-chart-card h3 {
+  font-size: 1.2rem;
+  margin: 4px 0 14px 0;
+}
+
+.cm-chart-box {
+  position: relative;
+  width: 100%;
+  height: 270px;
+}
+
+/* Recent Analyses Grid */
+.cm-recent-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.cm-recent-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hair);
+  border-radius: var(--radius-sm);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cm-recent-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cm-recent-snippet {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cm-recent-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hair);
+  font-size: 0.78rem;
+  color: var(--text-eyebrow);
+}
+
+.cm-empty-box {
+  padding: 28px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
